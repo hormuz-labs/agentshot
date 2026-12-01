@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { setMediaResolver } from '@/lib/utils'
 import { Host, type ToolResult } from './host'
 import { makeBridge } from './bridge'
-import { MediaSource } from './media'
+import { MediaSource, steadyAddress, type Address } from './media'
 import { ChatEditor, type Chat } from './ChatEditor'
 import type { EditorView, StartView } from '../shared/editor-view'
 import { StartScreen } from './StartScreen'
@@ -20,6 +20,8 @@ window.addEventListener('message', e => { if (e.source === window.parent) host.r
 
 const textOf = (r: ToolResult) => r.content?.map(c => c.text || '').join('\n').trim()
 let view: EditorView | undefined
+/** where the project's files play from, kept steady (a new address reloads the video) */
+let address: Address | undefined
 /** no projects yet: the start screen */
 let starting: StartView | undefined
 const viewListeners = new Set<() => void>()
@@ -29,6 +31,7 @@ function take(v: EditorView | StartView) {
   if ('start' in v) { starting = v; viewListeners.forEach(fn => fn()); return }
   starting = undefined
   view = v
+  address = steadyAddress(address, v.project.dir, v.media)
   viewListeners.forEach(fn => fn())
   const now = JSON.stringify(v.project)
   if (now !== shown) { shown = now; projectListeners.forEach(fn => fn(v.project)) }
@@ -52,7 +55,7 @@ window.agentshot = makeBridge(async (method, args) => (await tool('editor_call',
 }) as typeof window.agentshot
 
 const media = new MediaSource(
-  () => ({ dir: view!.project.dir, base: view!.media }),
+  () => ({ dir: view!.project.dir, base: address!.url }),
   async (rel, offset) => (await tool('editor_media', { src: rel, offset })).structuredContent as { mime: string; size: number; base64: string },
 )
 setMediaResolver(media.url)
@@ -69,9 +72,9 @@ async function send(file: File, progress: (done: number) => void, into = view?.f
   return sent
 }
 
-/** Whether the chat can show the editor beside the conversation: it says so, or says nothing about it (Claude on the
- *  web has its own button for it and lists no modes). A chat that lists its modes without it can't. */
-const canFill = (ctx: Record<string, any>) => !Array.isArray(ctx.availableDisplayModes) || ctx.availableDisplayModes.includes('fullscreen')
+/** Whether the chat says it can show the editor beside the conversation. One that says nothing keeps it where it is
+ *  (Claude on the web: its own expand button does it). */
+const canFill = (ctx: Record<string, any>) => Array.isArray(ctx.availableDisplayModes) && ctx.availableDisplayModes.includes('fullscreen')
 
 const chat = (ctx: Record<string, any>): Chat => ({
   ...(view?.upload ? { upload: (file: File, progress: (done: number) => void) => send(file, progress) } : {}),
@@ -113,7 +116,7 @@ function App() {
     const rel = cur ? v.project.proxies?.[cur.dry || cur.path] || cur.dry || cur.path : undefined
     void (async () => { if (!rel || !(await media.probe(rel))) media.refuse(); setReady(true) })()
   }, [v, ready])
-  if (start) return <div className="p-3"><StartScreen send={(file, progress, into) => send(file, progress, into)} onDone={async sent => { const r = await tool('editor_view', { project: sent.folder }); if (r.structuredContent) take(r.structuredContent as EditorView) }} /></div>
+  if (start) return <div className="p-3"><StartScreen fill={host.context.displayMode === 'fullscreen'} send={(file, progress, into) => send(file, progress, into)} onDone={async sent => { const r = await tool('editor_view', { project: sent.folder }); if (r.structuredContent) take(r.structuredContent as EditorView) }} /></div>
   if (problem && !v) return <p className="p-6 text-sm text-dim">{problem}</p>
   if (!v || !ready) return <p className="flex h-40 items-center justify-center text-sm text-dim">Opening AgentShot…</p>
   return <ChatEditor initial={v.project} folder={v.folder} chat={chat(host.context)} mediaVersion={mediaVersion} />

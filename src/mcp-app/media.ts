@@ -3,6 +3,14 @@
 // computer, or a hosted server), or, when the chat's frame won't load from there, a copy sent through MCP itself.
 import { mediaUrl, relOf } from '../shared/editor-view'
 
+export type Address = { dir: string; url: string; at: number }
+/** The address to play a project's files from: the one it had, while it is the same project and the address is under
+ *  an hour old. The hosted server signs a new link (good for six hours) each time the page looks again, and a new
+ *  address would make the player load the video again, black for a moment. */
+export function steadyAddress(had: Address | undefined, dir: string, url: string, now = Date.now()): Address {
+  return had && had.dir === dir && now - had.at < 60 * 60_000 ? had : { dir, url, at: now }
+}
+
 /** A file's copy as data, a piece at a time (the editor_media tool). */
 export type Fetch = (rel: string, offset: number) => Promise<{ mime: string; size: number; base64: string }>
 
