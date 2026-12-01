@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFile } from 'node:child_process'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -300,7 +300,7 @@ describe('the editor inside Claude and ChatGPT (an MCP App)', () => {
     expect(result.structuredContent.project).toMatchObject({ title: 'Talk' })
     // when it was opened: the page asks to go beside the chat only then, not each time the chat draws an old card again
     expect(Math.abs((result.structuredContent as unknown as { openedAt: number }).openedAt - Date.now())).toBeLessThan(5000)
-    expect(result.structuredContent.folder).toBe(result.structuredContent.project.dir.split('/').pop())
+    expect(result.structuredContent.folder).toBe(basename(result.structuredContent.project.dir))
   })
 
   it('plays the film’s files from that address, in ranges, to the page’s frame', async () => {

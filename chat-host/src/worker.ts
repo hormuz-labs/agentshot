@@ -66,11 +66,13 @@ export const rememberAnswered = (id: string, url: string) => { answered.set(id, 
 async function reach(w: Worker, connectMs: number): Promise<{ socket: TLSSocket; url: string }> {
   const urls = addressOrder(w.urls, answered.get(w.id))
   const last = answered.get(w.id)
+  let first: unknown
   if (last && urls[0] === last) {
-    try { return { socket: await dial(w, new URL(last), Math.min(FIRST_MS, connectMs)), url: last } } catch { answered.delete(w.id) }
+    try { return { socket: await dial(w, new URL(last), Math.min(FIRST_MS, connectMs)), url: last } } catch (e) { first = e; answered.delete(w.id) }
   }
   const rest = urls.filter(u => u !== last)
-  if (!rest.length) throw new WorkerError(0, 'The cloud worker can’t be reached.', true)
+  // nowhere else to try: why the one address failed (its certificate isn't the leased one, say) is the answer
+  if (!rest.length) throw first ?? new WorkerError(0, 'The cloud worker can’t be reached.', true)
   const tries = new Set<TLSSocket>()
   return new Promise((ok, fail) => {
     let left = rest.length, won = false

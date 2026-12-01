@@ -212,6 +212,57 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     assert.ok(Math.abs(drawn.left + drawn.viewW / 2) < 4, 'centred: half a frame off to the left')
   })
 
+  // 8c. what the editor previews is what a render makes: the zoomed frame at 0:02 in the editor (drawn live in the
+  // browser) and the same frame of the rendered file (made by ffmpeg) match, pixel for pixel near enough; the frame
+  // without the zoom doesn't, so the comparison can tell
+  await step('the preview matches the render', 120_000, async () => {
+    // off centre too, so where the picture sits is compared, not only how big it is
+    const ids = JSON.parse(said(await client.callTool({ name: 'project_state', arguments: {} }))).timeline.pieces.map(line => line.split(' ')[0])
+    await client.callTool({ name: 'set_video_framing', arguments: { ids, framing: { fit: 'contain', zoom: 2, x: 0.15, y: -0.1 } } })
+    await editor().waitForFunction(() => {
+      const view = document.querySelector('[data-video-viewport]')?.getBoundingClientRect()
+      const v = [...document.querySelectorAll('[data-edit-player]')].find(el => getComputedStyle(el).visibility !== 'hidden')?.getBoundingClientRect()
+      return view && v && Math.abs((v.left - view.left) - (-0.5 + 0.15) * view.width) < 3
+    }, null, { timeout: 15_000 })
+    const go = editor().getByRole('textbox', { name: 'Go to time' })
+    await go.fill('0:02'); await go.press('Enter')
+    await editor().waitForFunction(() => {
+      const v = [...document.querySelectorAll('[data-edit-player]')].find(el => getComputedStyle(el).visibility !== 'hidden')
+      return v && Math.abs(v.currentTime - 2) < 0.05 && !v.seeking && v.readyState >= 2
+    }, null, { timeout: 15_000 })
+    await new Promise(ok => setTimeout(ok, 500))
+    const shown = join(tmp, 'preview.png')
+    await editor().locator('[data-video-viewport]').screenshot({ path: shown })
+    // the app's own render of this edit
+    const made = await client.callTool({ name: 'rerender_timeline', arguments: { title: 'Zoomed, to compare' } })
+    assert.ok(!made.isError, said(made))
+    const st = JSON.parse(said(await client.callTool({ name: 'project_state', arguments: {} })))
+    const rendered = st.versions.find(v => v.id === st.proposal)?.path
+    assert.ok(rendered, 'the render is proposed')
+    // both as the same small grey picture, compared by their pattern (correlation, 1 = the same): the browser and ffmpeg
+    // turn video colours into pixels a little differently (a shade darker), which says nothing of what is shown where;
+    // a different zoom, place or crop changes the pattern
+    const grey = (input, at) => execFileSync(bundledBinary('ffmpeg'), ['-v', 'error', ...(at != null ? ['-ss', String(at)] : []), '-i', input, '-frames:v', '1',
+      '-vf', 'scale=90:160:flags=area,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 20 })
+    const alike = (a, b) => {
+      const n = a.length, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n
+      let ab = 0, aa = 0, bb = 0
+      for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; ab += x * y; aa += x * x; bb += y * y }
+      return ab / Math.sqrt(aa * bb)
+    }
+    const preview = grey(shown), render = grey(join(project.dir, rendered), 2), unzoomed = grey(video, 2)
+    const same = alike(preview, render), apart = alike(preview, unzoomed)
+    if (process.env.KEEP_FRAMES) {
+      execFileSync(bundledBinary('ffmpeg'), ['-y', '-v', 'error', '-i', shown, '-vf', 'scale=360:640', join(process.env.KEEP_FRAMES, 'preview.png')])
+      execFileSync(bundledBinary('ffmpeg'), ['-y', '-v', 'error', '-ss', '2', '-i', join(project.dir, rendered), '-frames:v', '1', '-vf', 'scale=360:640', join(process.env.KEEP_FRAMES, 'render.png')])
+    }
+    console.log(`  preview vs render: ${same.toFixed(3)} alike (1 = the same); preview vs the frame unzoomed: ${apart.toFixed(3)}`)
+    assert.ok(same > 0.95, `the editor shows something else than the render makes (${same.toFixed(3)} alike)`)
+    assert.ok(apart < same - 0.1, 'the comparison can tell a zoomed frame from an unzoomed one')
+    // back to the version as it was, for the steps after
+    await client.callTool({ name: 'decide_version', arguments: { accept: false } })
+  })
+
   // 9. export it, as the chat's model would
   const exported = await step('export', 120_000, async () => {
     // asked as the chat asks it, raw, to see what comes back when it fails
