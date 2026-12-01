@@ -299,3 +299,24 @@ describe('a cloud worker restarting into the person’s space', () => {
     expect(s.leases).toEqual([{}, { workerId: 'w1' }])
   })
 })
+
+describe('asking the worker less', () => {
+  it('asks for the project list once for calls close together, not before every call', async () => {
+    const { chat, invoke } = await setup()
+    const c = await chat()
+    for (let i = 0; i < 4; i++) await c.callTool({ name: 'project_state', arguments: {} })
+    expect(invoke.mock.calls.filter(([m]) => m === 'project:recent')).toHaveLength(1)
+  })
+
+  it('still finds a project made a moment ago, here or by the other copy of the server', async () => {
+    const { chat, projects } = await setup({ projects: 1 })
+    const c = await chat()
+    await c.callTool({ name: 'projects', arguments: {} })
+    // made since the list was asked for (an upload, here or through the other copy of the server)
+    const started = await c.callTool({ name: 'upload_start', arguments: { name: 'new.mp4', size: 3 } }) as { structuredContent: { url: string } }
+    expect((await send(started.structuredContent.url, 'PUT', Buffer.from('abc'))).status).toBe(200)
+    const named = await c.callTool({ name: 'project_state', arguments: { project: 'film-2' } }) as { isError?: boolean; content: { text: string }[] }
+    expect(named.isError).toBeFalsy()
+    expect(named.content[0].text).toBe(`project_state on ${projects[1].dir}`)
+  })
+})

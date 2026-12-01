@@ -3,6 +3,16 @@
 // computer, or a hosted server), or, when the chat's frame won't load from there, a copy sent through MCP itself.
 import { mediaUrl, relOf } from '../shared/editor-view'
 
+export type Probe = 'ok' | 'refused' | 'slow'
+/** Whether to send the files through MCP instead of playing them from [base]: when the frame refused the address, or
+ *  when this computer's address (127.0.0.1) didn't answer (a page on the internet may not reach it, and is stopped
+ *  without a word). A public address that is only slow stays: through MCP is slower still. */
+export function sendThroughMcp(probe: Probe, base: string) {
+  if (probe === 'ok') return false
+  if (probe === 'refused') return true
+  try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(base).hostname) } catch { return true }
+}
+
 export type Address = { dir: string; url: string; at: number }
 /** The address to play a project's files from: the one it had, while it is the same project and the address is under
  *  an hour old. The hosted server signs a new link (good for six hours) each time the page looks again, and a new
@@ -49,19 +59,21 @@ export class MediaSource {
     this.listeners.forEach(fn => fn())
   }
 
-  /** Whether the chat's frame plays [rel] from the address: a moment's try, before the panel shows. */
-  async probe(rel: string, ms = 5000): Promise<boolean> {
+  /** Whether the chat's frame plays [rel] from the address: a moment's try, before the panel shows. 'refused': it
+   *  said no (at once); 'slow': nothing came in time, which may be a frame blocking it without a word, or only a
+   *  far-away address. */
+  async probe(rel: string, ms = 6000): Promise<Probe> {
     const { base } = this.where()
     const v = document.createElement('video')
     v.muted = true; v.preload = 'metadata'
-    const ok = await new Promise<boolean>(done => {
-      const t = setTimeout(() => done(false), ms)
-      v.onloadedmetadata = () => { clearTimeout(t); done(true) }
-      v.onerror = () => { clearTimeout(t); done(false) }
+    const got = await new Promise<Probe>(done => {
+      const t = setTimeout(() => done('slow'), ms)
+      v.onloadedmetadata = () => { clearTimeout(t); done('ok') }
+      v.onerror = () => { clearTimeout(t); done('refused') }
       v.src = mediaUrl(base, rel)
     })
     v.removeAttribute('src'); v.load()
-    return ok
+    return got
   }
 
   private copy(rel: string) {

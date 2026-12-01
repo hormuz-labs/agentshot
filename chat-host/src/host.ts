@@ -108,6 +108,18 @@ export function chatHost(o: Options) {
   }
 
   type Recent = { dir: string; title?: string }[]
+  // each call names a project, and the worker is far: the list of their projects is kept a few seconds, not asked for
+  // before every call (an editor looks again every few seconds)
+  const lists = new Map<string, { list: Recent; until: number }>()
+  async function recentOf(person: Person, token: string, fresh = false) {
+    const kept = lists.get(person.sub)
+    if (kept && !fresh && kept.until > Date.now()) return kept.list
+    const list = await onWorker(person, token, w => rpc(w, 'project:recent', [])) as Recent
+    if (lists.size > 10_000) lists.clear()
+    lists.set(person.sub, { list, until: Date.now() + 5000 })
+    return list
+  }
+  const named = (recent: Recent, name: string) => recent.some(p => p.dir === name || basename(p.dir).toLowerCase() === name.toLowerCase() || p.title?.toLowerCase() === name.toLowerCase())
   /** Which of their projects a call is about: named (folder, its name, or title), else the newest. */
   function pick(recent: Recent, name?: string) {
     if (!recent.length) throw new Error('There are no projects yet. Ask the user for a video: a link, or a file attached here, then add_video.')
@@ -123,7 +135,11 @@ export function chatHost(o: Options) {
     const text = (t: string, isError = false) => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) })
     try {
       const { project, ...args } = input || {}
-      const recent = await onWorker(person, token, w => rpc(w, 'project:recent', [])) as Recent
+      let recent = await recentOf(person, token, name === 'projects')
+      // named, and not in the list kept: made since (an upload, maybe through the other copy of this server)
+      if (typeof project === 'string' && project && !named(recent, project)) recent = await recentOf(person, token, true)
+      // none yet: maybe one has just arrived
+      else if (!recent.length) recent = await recentOf(person, token, true)
       if (name === 'projects') {
         return text(recent.length ? recent.map((p, i) => `${basename(p.dir)}: "${p.title || basename(p.dir)}"${i === 0 ? ' (used when no project is given)' : ''}`).join('\n') : 'No projects yet.')
       }
@@ -145,6 +161,7 @@ export function chatHost(o: Options) {
         if (typeof args.url !== 'string') throw new Error('Give the video’s https address.')
         const dir = typeof project === 'string' && project ? pick(recent, project).dir : undefined
         const made = await onWorker(person, token, w => o.addVideo!(w, args.url, dir))
+        lists.delete(person.sub)
         return text(`Added to "${basename(made.dir)}"${made.title ? ` (${made.title})` : ''}. Use project "${basename(made.dir)}".`)
       }
       const p = pick(recent, typeof project === 'string' && project ? project : undefined)
@@ -248,6 +265,7 @@ export function chatHost(o: Options) {
       // the bytes go on as they come, so another worker is leased only while none have been sent
       const made = await onWorker({ sub: u.sub }, undefined, w => upload(w, u.name, u.size, req, u.dir), false) as { dir?: string; title?: string } | null
       if (!made?.dir) throw new Error('AgentShot didn’t take the file.')
+      lists.delete(u.sub) // a new project, or a new file in one: the list kept is out of date
       json(res, 200, { folder: basename(made.dir), ...(made.title ? { title: made.title } : {}) }, cors)
     } catch (e) {
       req.resume()

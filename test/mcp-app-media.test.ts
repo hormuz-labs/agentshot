@@ -19,3 +19,21 @@ describe('the address the editor plays a project’s files from', () => {
     expect(steadyAddress(undefined, '/space/a', 'u/', 5)).toEqual({ dir: '/space/a', url: 'u/', at: 5 })
   })
 })
+
+import { sendThroughMcp } from '../src/mcp-app/media'
+describe('when the editor gives up on its video address and has the files sent through MCP instead', () => {
+  it('when the chat’s frame refused it', () => {
+    expect(sendThroughMcp('refused', 'https://mcp.agentshot.si/media/x/')).toBe(true)
+    expect(sendThroughMcp('refused', 'http://127.0.0.1:48620/media/k/')).toBe(true)
+  })
+  it('not when a public address is only slow to answer (a far-away worker): through MCP is slower still', () => {
+    expect(sendThroughMcp('slow', 'https://mcp.agentshot.si/media/x/')).toBe(false)
+  })
+  it('when this computer’s address doesn’t answer: a frame can block it without a word', () => {
+    expect(sendThroughMcp('slow', 'http://127.0.0.1:48620/media/k/')).toBe(true)
+    expect(sendThroughMcp('slow', 'http://localhost:48620/media/k/')).toBe(true)
+  })
+  it('never when it played', () => {
+    expect(sendThroughMcp('ok', 'http://127.0.0.1:48620/media/k/')).toBe(false)
+  })
+})

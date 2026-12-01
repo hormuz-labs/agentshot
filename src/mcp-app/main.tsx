@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { setMediaResolver } from '@/lib/utils'
 import { Host, type ToolResult } from './host'
 import { makeBridge } from './bridge'
-import { MediaSource, steadyAddress, type Address } from './media'
+import { MediaSource, sendThroughMcp, steadyAddress, type Address } from './media'
 import { ChatEditor, type Chat } from './ChatEditor'
 import type { EditorView, StartView } from '../shared/editor-view'
 import { StartScreen } from './StartScreen'
@@ -114,7 +114,7 @@ function App() {
     if (!v || ready) return
     const cur = v.project.versions.find(x => x.id === v.project.current)
     const rel = cur ? v.project.proxies?.[cur.dry || cur.path] || cur.dry || cur.path : undefined
-    void (async () => { if (!rel || !(await media.probe(rel))) media.refuse(); setReady(true) })()
+    void (async () => { if (!rel || sendThroughMcp(await media.probe(rel), v.media)) media.refuse(); setReady(true) })()
   }, [v, ready])
   if (start) return <div className="p-3"><StartScreen fill={host.context.displayMode === 'fullscreen'} send={(file, progress, into) => send(file, progress, into)} onDone={async sent => { const r = await tool('editor_view', { project: sent.folder }); if (r.structuredContent) take(r.structuredContent as EditorView) }} /></div>
   if (problem && !v) return <p className="p-6 text-sm text-dim">{problem}</p>
