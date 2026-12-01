@@ -69,6 +69,10 @@ async function send(file: File, progress: (done: number) => void, into = view?.f
   return sent
 }
 
+/** Whether the chat can show the editor beside the conversation: it says so, or says nothing about it (Claude on the
+ *  web has its own button for it and lists no modes). A chat that lists its modes without it can't. */
+const canFill = (ctx: Record<string, any>) => !Array.isArray(ctx.availableDisplayModes) || ctx.availableDisplayModes.includes('fullscreen')
+
 const chat = (ctx: Record<string, any>): Chat => ({
   ...(view?.upload ? { upload: (file: File, progress: (done: number) => void) => send(file, progress) } : {}),
   async say(text, still) {
@@ -78,7 +82,7 @@ const chat = (ctx: Record<string, any>): Chat => ({
     catch (e) { if (!picture) throw e; await host.request('ui/message', { role: 'user', content: [words] }) } // a chat that takes no pictures
   },
   note(text) { void host.request('ui/update-model-context', { content: [{ type: 'text', text }] }).catch(() => {}) },
-  ...((ctx.availableDisplayModes || []).includes('fullscreen') ? {
+  ...(canFill(ctx) ? {
     fullscreen: {
       on: ctx.displayMode === 'fullscreen',
       toggle: () => { void host.request('ui/request-display-mode', { mode: ctx.displayMode === 'fullscreen' ? 'inline' : 'fullscreen' }).then(r => { host.context.displayMode = r?.mode; contextChanged() }).catch(() => {}) },
@@ -121,7 +125,8 @@ host.on('ui/notifications/tool-result', (r: ToolResult) => {
   take(v)
   // just opened (not an old card drawn again): beside the chat, where the chat can put it
   const ctx = host.context
-  if (v.openedAt && Date.now() - v.openedAt < 30_000 && ctx.displayMode !== 'fullscreen' && (ctx.availableDisplayModes || []).includes('fullscreen')) {
+  // (two minutes: the call, then the chat loading the page; a card drawn again from the history is far older)
+  if (v.openedAt && Date.now() - v.openedAt < 120_000 && ctx.displayMode !== 'fullscreen' && canFill(ctx)) {
     void host.request('ui/request-display-mode', { mode: 'fullscreen' }).then(m => { host.context.displayMode = m?.mode; contextChanged() }).catch(() => {})
   }
 })

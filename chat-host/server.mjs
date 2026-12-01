@@ -11,11 +11,17 @@ const clerk = need('CLERK_ISSUER')
 // the editor page, built by scripts/build-mcp-app.mjs (the Dockerfile builds it beside this file)
 const html = readFileSync(process.env.EDITOR_PAGE || new URL('./editor.html', import.meta.url), 'utf8')
 
-createServer(chatHost({
+const server = createServer(chatHost({
   publicUrl: need('PUBLIC_URL'),
   clerk,
   people: new People({ clerk, account: need('ACCOUNT_URL') }),
   secret: need('LINK_SECRET'),
   page: () => html,
   addVideo: (worker, url, dir) => addVideo(worker, url, dir),
-})).listen(Number(process.env.PORT || 8080), () => console.log('chat-host listening'))
+}))
+// Google's load balancer keeps a connection to us open for up to 10 minutes and sends the next request down it; Node
+// closes an idle one after 5 seconds, and a request sent as it closes comes back to the chat as "Bad Gateway". Keep
+// them open longer than the balancer does.
+server.keepAliveTimeout = 620_000
+server.headersTimeout = 621_000
+server.listen(Number(process.env.PORT || 8080), () => console.log('chat-host listening'))
