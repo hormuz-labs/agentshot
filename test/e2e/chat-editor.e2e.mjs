@@ -132,7 +132,25 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
   console.log(`${reloads ? '✗' : '✓'} left alone 8 s: ${reloads} reloads of the video`)
   assert.equal(reloads, 0, 'the video reloads (goes black) while nothing changes')
 
-  // 5. a note at the playhead: a box to type in opens there, and what is typed goes to the chat as the user's message,
+  // 5. a stretch of the timeline selected: the chat's model is told what it is (so "make this brighter" typed in the
+  // chat's own box means it), and the editor says so
+  await step('a selected range reaches the chat’s model', 10_000, async () => {
+    const bar = await editor().getByTestId('timeline-scrubber').boundingBox()
+    await chat.mouse.move(bar.x + bar.width * 0.2, bar.y + 30); await chat.mouse.down()
+    await chat.mouse.move(bar.x + bar.width * 0.5, bar.y + 30, { steps: 8 })
+    await chat.mouse.up()
+    const told = () => messages.find(m => m.method === 'ui/update-model-context' && /Selected in it now: the part of the film from/.test(m.params.content?.[0]?.text))
+    for (let i = 0; i < 100 && !told(); i++) await new Promise(ok => setTimeout(ok, 100))
+    assert.ok(told(), 'the chat’s model was told the range')
+    assert.match(told().params.content[0].text, /film time \d+\.\d\d–\d+\.\d\d s/)
+    await editor().getByText('Claude knows what you selected').waitFor()
+    // let it go: the model hears that too
+    await editor().getByRole('button', { name: 'Cancel' }).click()
+    for (let i = 0; i < 50 && !messages.some(m => /Nothing is selected in it now/.test(m.params?.content?.[0]?.text || '')); i++) await new Promise(ok => setTimeout(ok, 100))
+    assert.ok(messages.some(m => /Nothing is selected in it now/.test(m.params?.content?.[0]?.text || '')), 'the model heard the selection went')
+  })
+
+  // 6. a note at the playhead: a box to type in opens there, and what is typed goes to the chat as the user's message,
   // saying where in the film it points
   await step('a note goes to the chat', 10_000, async () => {
     await editor().getByRole('button', { name: 'Note', exact: true }).click()
@@ -142,20 +160,21 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     for (let i = 0; i < 100 && !messages.some(m => m.method === 'ui/message'); i++) await new Promise(ok => setTimeout(ok, 100))
   })
   const note = messages.find(m => m.method === 'ui/message')
+  console.log('  the note said:', JSON.stringify(note?.params?.content).slice(0, 300))
   assert.ok(note, 'the note reached the chat')
-  assert.match(note.params.content[0].text, /^At 0:0\d\.\d: make this part brighter/)
+  assert.match(note.params.content[0].text, /^At \d+:\d\d\.\d: make this part brighter/)
   assert.match(note.params.content[0].text, /film time \d/)
 
-  // 6. split at the playhead, from the editor's own button: the film is two pieces
+  // 7. split at the playhead, from the editor's own button: the film is two pieces
   await step('split', 10_000, async () => {
     await editor().getByRole('button', { name: 'Split', exact: true }).click()
     await editor().getByRole('button', { name: 'Save as version' }).waitFor({ timeout: 30_000 })
   })
   const afterSplit = JSON.parse(said(await client.callTool({ name: 'project_state', arguments: {} })))
   assert.equal(afterSplit.timeline.pieces.length, 2, 'the film is in two pieces after Split')
-  assert.ok(messages.some(m => m.method === 'ui/update-model-context' && /changed the edit by hand/.test(JSON.stringify(m))), 'the chat’s model heard of the edit')
+  assert.ok(messages.some(m => m.method === 'ui/update-model-context' && /Last done in it: changed the edit by hand/.test(JSON.stringify(m))), 'the chat’s model heard of the edit')
 
-  // 7. save it as a version: a render; it becomes the version on screen
+  // 8. save it as a version: a render; it becomes the version on screen
   const versions = afterSplit.versions.length
   await step('save as version (render)', 120_000, async () => {
     await editor().getByRole('button', { name: 'Save as version' }).click()
@@ -166,7 +185,7 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     }
   })
 
-  // 8. export it, as the chat's model would
+  // 9. export it, as the chat's model would
   const exported = await step('export', 120_000, async () => {
     // asked as the chat asks it, raw, to see what comes back when it fails
     const r = await fetch(`http://127.0.0.1:${state.port}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${state.token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },

@@ -33,11 +33,24 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
   const [p, setP] = useState(initial)
   const [problem, setProblem] = useState('')
   const fail = (e: unknown) => setProblem(clean(e))
+  // What the chat's model knows of the editor, given with the user's next message: what is selected (so "this" in the
+  // chat means it) and the last thing done here. The chat keeps one such note from the page, so both go each time.
+  const told = useRef<{ selected?: string; last?: string }>({})
+  const tell = (change: { selected?: string | null; last?: string }) => {
+    if (change.selected !== undefined) told.current.selected = change.selected ?? undefined
+    if (change.last) told.current.last = change.last
+    const { selected, last } = told.current
+    chat.note([
+      `The user has AgentShot's editor open beside this chat, on project "${folder}".`,
+      selected ? `Selected in it now: ${selected}. When the user says "this", "here" or "that part", they mean it.` : 'Nothing is selected in it now.',
+      ...(last ? [`Last done in it: ${last}`] : []),
+    ].join('\n'))
+  }
   const film = useFilm({
     p, setP, fail, mediaVersion,
-    onEdited: edits => chat.note(`In the AgentShot editor the user changed the edit by hand (${edits.map(e => e.op).join(', ')}); it isn't rendered yet.`),
-    onSaved: () => chat.note('In the AgentShot editor the user saved the edit as a new version.'),
-    onDecided: (accept, title) => chat.note(accept ? `In the AgentShot editor the user kept the proposed cut "${title}". It's the current version now.` : `In the AgentShot editor the user sent back the proposed cut "${title}". The version they had stays.`),
+    onEdited: edits => tell({ last: `changed the edit by hand (${edits.map(e => e.op).join(', ')}); it isn't rendered yet.` }),
+    onSaved: () => tell({ last: 'saved the edit as a new version.' }),
+    onDecided: (accept, title) => tell({ last: accept ? `kept the proposed cut "${title}"; it's the current version now.` : `sent back the proposed cut "${title}"; the version they had stays.` }),
   })
   const { stage, time, duration, recordingVoiceover, proposal, onScreen, edited } = film
   const [anchor, setAnchor] = useState<Anchor | undefined>()
@@ -53,6 +66,23 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
 
   useEffect(() => window.agentshot.project.onChange(np => { if (np.dir === p.dir) setP(np) }), [p.dir])
   useEffect(() => { if (!anchor) { setInline(false); setAbout(undefined) } }, [anchor])
+  const anchorLabel = about ? `voiceover ${about}` : anchor && `${timecode(anchor.t0)}${anchor.t1 != null ? `–${timecode(anchor.t1)}` : ''}${anchor.box ? ' · box' : ''}`
+  // a selection made (a range, a box, a note's moment, a clip's element, a voiceover): the chat's model hears of it, and
+  // the editor says so; let go of, the model hears that too
+  const selection = !inline || !anchor ? undefined
+    : about ? `the voiceover ${about}`
+    : anchor.clip ? `the element "${anchor.clip.element ?? 'the whole clip'}" of the motion clip "${anchor.clip.id}", at ${timecode(anchor.t0)} (film time ${anchor.t0.toFixed(2)} s)`
+    : `${anchor.t1 != null ? `the part of the film from ${timecode(anchor.t0)} to ${timecode(anchor.t1)} (film time ${anchor.t0.toFixed(2)}–${anchor.t1.toFixed(2)} s)` : `the moment ${timecode(anchor.t0)} (film time ${anchor.t0.toFixed(2)} s)`}` +
+      `${anchor.box ? `, in a box on the picture (x ${anchor.box.x.toFixed(3)}, y ${anchor.box.y.toFixed(3)}, width ${anchor.box.w.toFixed(3)}, height ${anchor.box.h.toFixed(3)} of the frame)` : ''}` +
+      `, on ${onScreen === proposal ? 'the proposed cut' : 'the current version'} "${onScreen.title}"`
+  const hadSelection = useRef(false)
+  useEffect(() => {
+    if (!selection && !hadSelection.current) return
+    hadSelection.current = !!selection
+    tell({ selected: selection ?? null })
+    if (selection) film.setNotice(`Claude knows what you selected (${anchorLabel}). Tell it what to change in the chat, or type it here.`)
+    else film.setNotice(n => (n.startsWith('Claude knows') ? '' : n))
+  }, [selection]) // eslint-disable-line react-hooks/exhaustive-deps
   // another version on screen, or a cut to decide on: the face camera and framing tools close
   useEffect(() => { film.setCameraMode(null); film.setVideoEditing(false) }, [p.current, !!proposal]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -109,7 +139,6 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const anchorLabel = about ? `voiceover ${about}` : anchor && `${timecode(anchor.t0)}${anchor.t1 != null ? `–${timecode(anchor.t1)}` : ''}${anchor.box ? ' · box' : ''}`
   const inlineAsk = inline && anchor && !footage ? (
     <InlineAsk label={anchorLabel!} onSend={text => { void send(text) }} onCancel={() => { setInline(false); setAnchor(undefined); setDrawing(false); setAbout(undefined) }} />
   ) : null
@@ -157,7 +186,7 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
           onAttachVoiceover={src => { stage.current?.video?.pause(); setAbout(`@${voiceoverName(p.voiceovers || [], src)}`); setAnchor({ t0: time }); setInline(true) }}
           onVoiceoverSaved={() => {
             film.setNotice('Voiceover added to your video. You can trim, move or adjust it, or ask for changes in the chat.')
-            chat.note('In the AgentShot editor the user recorded a voiceover; it is in the film now.')
+            tell({ last: 'recorded a voiceover; it is in the film now.' })
           }}
           cameraHere
           overlays={footage && <FootagePanel project={p} onClose={() => setFootage(false)} onInsert={rel => { setFootage(false); film.insertFootage(rel, time) }} />}
