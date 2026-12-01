@@ -74,9 +74,10 @@ const f = document.getElementById('f'), send = m => f.contentWindow.postMessage(
 window.openEditor = r => send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r })
 window.ready = new Promise(ok => { window.isReady = ok })
 addEventListener('message', async e => { if (e.source !== f.contentWindow) return; const m = e.data
-  if (m.method === 'ui/initialize') send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: m.params.protocolVersion, hostInfo: { name: 'chat', version: '1' }, hostCapabilities: {}, hostContext: { theme: 'dark', displayMode: 'inline', availableDisplayModes: ['inline'] } } })
+  if (m.method === 'ui/initialize') send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: m.params.protocolVersion, hostInfo: { name: 'chat', version: '1' }, hostCapabilities: {}, hostContext: { theme: 'dark', displayMode: 'inline', availableDisplayModes: location.search.includes('fill') ? ['inline', 'fullscreen'] : ['inline'] } } })
   else if (m.method === 'ui/notifications/initialized') window.isReady()
   else if (m.method === 'tools/call') { const r = await fetch('/call', { method: 'POST', body: JSON.stringify({ name: m.params.name, args: m.params.arguments }) }).then(r => r.json()); send({ jsonrpc: '2.0', id: m.id, result: r }) }
+  else if (m.method === 'ui/request-display-mode') { window.asked = m.params.mode; f.style.height = m.params.mode === 'fullscreen' ? '100vh' : '760px'; send({ jsonrpc: '2.0', id: m.id, result: { mode: m.params.mode } }); send({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: m.params.mode } }) }
   else if (m.method === 'ui/message' || m.method === 'ui/update-model-context') { await fetch('/said', { method: 'POST', body: JSON.stringify(m) }); send({ jsonrpc: '2.0', id: m.id, result: {} }) }
   else if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} })
 })
@@ -196,6 +197,28 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
   assert.ok(!exported.isError, said(exported))
   const file = /Exported (\S+?)(?: and|\.$)/.exec(said(exported))?.[1]
   assert.ok(file && existsSync(isAbsolute(file) ? file : join(project.dir, file)), `the export is on disk: ${said(exported)}`)
+
+  // 10. in a chat that can show it beside the conversation (Claude.ai): a card in the conversation (the picture, play,
+  // and the way to the editor), and the whole editor once the user asks for it there
+  await step('a card in the chat, the editor beside it', 20_000, async () => {
+    const fresh = await client.callTool({ name: 'open_editor', arguments: {} })
+    // just opened: the editor asks to go beside the chat by itself
+    await chat.goto(`${chatUrl}?fill`)
+    await chat.waitForFunction(() => window.ready); await chat.evaluate(() => window.ready)
+    await chat.evaluate(r => window.openEditor(r), fresh)
+    await chat.waitForFunction(() => window.asked === 'fullscreen')
+    // where the chat doesn't do that unasked by the user (Claude.ai), or draws the card again later: a card, and a button
+    await chat.goto(`${chatUrl}?fill`)
+    await chat.waitForFunction(() => window.ready); await chat.evaluate(() => window.ready)
+    await chat.evaluate(r => window.openEditor(r), { ...fresh, structuredContent: { ...fresh.structuredContent, openedAt: undefined } })
+    const beside = editor().getByRole('button', { name: 'Edit beside the chat' })
+    await beside.waitFor()
+    assert.equal(await editor().locator('[data-film-tools]').isVisible(), false, 'no timeline in the card')
+    await beside.click()
+    await chat.waitForFunction(() => window.asked === 'fullscreen')
+    await editor().locator('[data-film-tools]').waitFor({ state: 'visible' })
+    await editor().getByRole('button', { name: 'Split', exact: true }).waitFor()
+  })
 
   console.log('\nstep                                 time    limit')
   for (const s of steps) console.log(`${s.name.padEnd(36)} ${(s.ms / 1000).toFixed(1).padStart(5)} s ${(s.limitMs / 1000).toFixed(0).padStart(5)} s`)

@@ -256,7 +256,7 @@ export function FilmPanel(x: FilmPanelProps) {
         {x.cameraHere && tl.demo && !proposal && <CameraControls timeline={tl} onEdit={f.doEdit} mode={f.cameraMode} sourceUrl={mediaUrl(`${p.dir}/${tl.demo.camera}`)} sourceInfo={p.media[tl.demo.camera]} sourceTime={cameraAt(tl, time)?.at || 0} onMode={v => { f.setCameraMode(v); if (v) { f.setVideoEditing(false); f.revealCamera(tl) } }} />}
         {(x.cameraHere || !tl.demo) && selectedVideo?.kind === 'media' && !proposal && <VideoControls item={selectedVideo} onEdit={f.doEdit} editing={f.videoEditing} onEditing={v => { stage.current?.video?.pause(); f.setVideoEditing(v); if (v) f.setCameraMode(null) }} />}
       </div>
-      <div className="max-h-[42vh] shrink-0 space-y-2 overflow-y-auto">
+      <div data-film-tools className="max-h-[42vh] shrink-0 space-y-2 overflow-y-auto">
         <Scrubber
           dir={p.dir}
           revision={onScreen.createdAt}

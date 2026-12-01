@@ -85,6 +85,8 @@ const chat = (ctx: Record<string, any>): Chat => ({
     catch (e) { if (!picture) throw e; await host.request('ui/message', { role: 'user', content: [words] }) } // a chat that takes no pictures
   },
   note(text) { void host.request('ui/update-model-context', { content: [{ type: 'text', text }] }).catch(() => {}) },
+  // the height the chat gives the page where it sits in the conversation, when it says
+  room: Number(ctx.containerDimensions?.maxHeight ?? ctx.containerDimensions?.height) || undefined,
   ...(canFill(ctx) ? {
     fullscreen: {
       on: ctx.displayMode === 'fullscreen',

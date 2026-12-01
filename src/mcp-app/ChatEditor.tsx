@@ -2,7 +2,7 @@
 // app), under a header of its own (versions, undo, history, files, export). The chat it sits in is the agent: a note,
 // a box or a range is asked there, as the user's message, and what the user does by hand is told to its model.
 import { useEffect, useRef, useState } from 'react'
-import { FilePlus2, Images, Loader2, Maximize2, Minimize2, Redo2, Undo2, Upload } from 'lucide-react'
+import { FilePlus2, Images, Loader2, Maximize2, Minimize2, Pause, Play, Redo2, Undo2, Upload } from 'lucide-react'
 import { FilmPanel, useFilm } from '@/views/FilmPanel'
 import { ExportDialog } from '@/views/ExportDialog'
 import { FootagePanel } from '@/views/FootagePanel'
@@ -27,6 +27,8 @@ export type Chat = {
   upload?(file: File, progress: (done: number) => void): Promise<{ folder: string; title?: string }>
   /** Ask the chat for the editor to fill the window (or back), when it can. */
   fullscreen?: { on: boolean; toggle(): void }
+  /** How tall the page may be where it sits in the conversation, when the chat says. */
+  room?: number
 }
 
 export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: Project; folder: string; chat: Chat; mediaVersion: number }) {
@@ -144,9 +146,15 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
   ) : null
   const versions = p.versions.filter(v => v.id !== p.proposal)
   const fs = chat.fullscreen
+  // In the conversation, where the chat can show the editor beside it: a card (the picture, play, and the way to the
+  // editor), as tall as the chat gives it. Beside the chat, or in a chat with no such place: the whole editor.
+  const compact = !!fs && !fs.on
+  const height = compact ? Math.min(chat.room ?? 440, 480) : undefined
 
   return (
-    <div className={cn('flex flex-col bg-panel text-fg', fs?.on ? 'h-screen' : 'h-[680px]')}>
+    <div data-compact={compact || undefined} className={cn('flex flex-col bg-panel text-fg', fs?.on ? 'h-screen' : compact ? '' : 'h-[680px]',
+      // the card: no timeline or tools, the picture fills it
+      compact && '[&_[data-film-tools]]:hidden [&_[data-contextual-tools]]:hidden')} style={height ? { height } : undefined}>
       <ExportDialog dir={p.dir} open={exporting} onOpenChange={setExporting} />
       <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-3">
         <img src={logo} alt="" className="size-6 shrink-0 rounded-md" />
@@ -176,7 +184,7 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
         <Button data-tour="export" size="sm" variant="primary" onClick={() => setExporting(true)}><Upload />Export</Button>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 flex-col gap-2 bg-canvas p-3">
+      <div className={cn('relative flex min-h-0 flex-1 flex-col bg-canvas', compact ? 'gap-1.5 p-2' : 'gap-2 p-3')}>
         <FilmPanel
           film={film} p={p} setP={setP} fail={fail}
           anchor={anchor} setAnchor={setAnchor} drawing={drawing} setDrawing={setDrawing}
@@ -198,6 +206,14 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
           )}
           problem={problem} onDismissProblem={() => setProblem('')}
         />
+        {compact && (
+          <div data-card-bar className="flex shrink-0 items-center gap-2">
+            <Button size="iconSm" variant="ghost" onClick={film.playPause} aria-label={film.playing ? 'Pause' : 'Play'}>{film.playing ? <Pause className="fill-current" /> : <Play className="fill-current" />}</Button>
+            <span className="text-xs tabular-nums text-dim">{timecode(time)} / {timecode(duration)}</span>
+            <span className="flex-1" />
+            <Button size="sm" variant="primary" onClick={fs!.toggle}><Maximize2 />Edit beside the chat</Button>
+          </div>
+        )}
       </div>
     </div>
   )
