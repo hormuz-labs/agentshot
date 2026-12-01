@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { MobileBridge } from '../src/main/mobile-bridge'
 import { signWorkerToken } from '../account/src/index'
-import { addressOrder, media, open, rpc, upload, WorkerError, type Worker } from '../chat-host/src/worker'
+import { addressOrder, media, open, rememberAnswered, rpc, upload, WorkerError, type Worker } from '../chat-host/src/worker'
 import { createServer as createTcp } from 'node:net'
 import { createServer as createTls, type Server as TlsServer } from 'node:tls'
 import { X509Certificate } from 'node:crypto'
@@ -192,3 +192,36 @@ describe('which of a worker’s addresses to try first', () => {
 })
 const cleanupsTcp: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const c of cleanupsTcp.splice(0)) await c() })
+
+describe('a worker with addresses that never answer (its other networks, seen from the cluster)', () => {
+  it('is reached at the one that answers, without waiting out the others one by one', async () => {
+    const { worker } = await leasedWorker()
+    // addresses that take the connection and then say nothing, forever
+    const silent = await Promise.all([1, 2].map(async () => {
+      const held = new Set<import('node:net').Socket>()
+      const s = createTcp(c => { held.add(c) })
+      await new Promise<void>(ok => s.listen(0, '127.0.0.1', ok))
+      cleanupsTcp.push(() => new Promise(ok => { for (const c of held) c.destroy(); s.close(() => ok(undefined)) }))
+      return `https://127.0.0.1:${(s.address() as { port: number }).port}`
+    }))
+    const w = { ...worker, id: 'w-race', urls: [...silent, ...worker.urls] }
+    const at = Date.now()
+    expect(await rpc(w, 'project:recent', [])).toEqual([])
+    expect(Date.now() - at).toBeLessThan(3000) // not 2 × 10 s
+  })
+
+  it('stops using the address that answered last time when it goes quiet, and finds the one that answers', async () => {
+    const { worker } = await leasedWorker()
+    const held = new Set<import('node:net').Socket>()
+    const quiet = createTcp(c => { held.add(c) })
+    await new Promise<void>(ok => quiet.listen(0, '127.0.0.1', ok))
+    cleanupsTcp.push(() => new Promise(ok => { for (const c of held) c.destroy(); quiet.close(() => ok(undefined)) }))
+    const quietUrl = `https://127.0.0.1:${(quiet.address() as { port: number }).port}`
+    const w = { ...worker, id: 'w-moved', urls: [quietUrl, ...worker.urls] }
+    // it answered there before (another network, reachable then)
+    rememberAnswered(w.id, quietUrl)
+    const at = Date.now()
+    expect(await rpc(w, 'project:recent', [])).toEqual([])
+    expect(Date.now() - at).toBeLessThan(6000)
+  })
+})

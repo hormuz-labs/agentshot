@@ -15,14 +15,17 @@ export class WorkerError extends Error {
   constructor(status: number, message: string, unsent = false) { super(message); this.status = status; this.unsent = unsent }
 }
 
-/** How long an address has to answer before the next one is tried. */
+/** How long an address has to answer before it is given up. */
 const CONNECT_MS = 10_000
+/** How long the address a worker answered at last time has, alone, before all of them are tried at once. */
+const FIRST_MS = 2500
 
 /** A connection to the worker at one address, given only once its certificate is the one leased (it signs its own,
  *  so it is checked by fingerprint): the lease token and the request go to nothing else. */
-function dial(w: Worker, url: URL, connectMs: number): Promise<TLSSocket> {
+function dial(w: Worker, url: URL, connectMs: number, tries?: Set<TLSSocket>): Promise<TLSSocket> {
   return new Promise((ok, fail) => {
     const socket = connect({ host: url.hostname.replace(/^\[|\]$/g, ''), port: Number(url.port) || 443, rejectUnauthorized: false })
+    tries?.add(socket)
     const timer = setTimeout(() => socket.destroy(new Error('timed out')), connectMs)
     // stays on: once the connection is handed over, the request hears of its errors too
     socket.on('error', e => { clearTimeout(timer); fail(new WorkerError(0, `The cloud worker can’t be reached (${e.message}).`, true)) })
@@ -53,13 +56,42 @@ export function addressOrder(urls: string[], last?: string) {
   return [...(last && urls.includes(last) ? [last] : []), ...rest.filter(onMesh), ...rest.filter(u => !onMesh(u))]
 }
 
-/** One request to the worker, trying its addresses in turn; the response body is the caller's to read. */
-export function open(w: Worker, path: string, o: { method: string; headers?: Record<string, string>; body?: Buffer | string | Readable; timeoutMs?: number; connectMs?: number }): Promise<IncomingMessage> {
+/** That the worker answered at [url] (for tests: as if it had). */
+export const rememberAnswered = (id: string, url: string) => { answered.set(id, url) }
+
+/** A connection to the worker. A worker lists all its addresses (its home network, container bridges, another VPN,
+ *  the mesh), and from here most never answer: trying them one by one waited each out. So: the address it answered at
+ *  last time, alone for a moment; then all the others at once, and the first to answer as this worker is used (the
+ *  rest are let go). Nothing of the request has gone yet, whatever fails here. */
+async function reach(w: Worker, connectMs: number): Promise<{ socket: TLSSocket; url: string }> {
   const urls = addressOrder(w.urls, answered.get(w.id))
-  const tryAt = async (i: number): Promise<IncomingMessage> => {
-    const url = new URL(path, urls[i])
-    const socket = await dial(w, url, o.connectMs ?? CONNECT_MS)
-    answered.set(w.id, urls[i])
+  const last = answered.get(w.id)
+  if (last && urls[0] === last) {
+    try { return { socket: await dial(w, new URL(last), Math.min(FIRST_MS, connectMs)), url: last } } catch { answered.delete(w.id) }
+  }
+  const rest = urls.filter(u => u !== last)
+  if (!rest.length) throw new WorkerError(0, 'The cloud worker can’t be reached.', true)
+  const tries = new Set<TLSSocket>()
+  return new Promise((ok, fail) => {
+    let left = rest.length, won = false
+    for (const u of rest) {
+      dial(w, new URL(u), connectMs, tries).then(socket => {
+        if (won) { socket.destroy(); return }
+        won = true
+        // the others still trying are let go at once, not left to time out
+        for (const t of tries) if (t !== socket) t.destroy()
+        ok({ socket, url: u })
+      }, e => { if (--left === 0 && !won) fail(e) })
+    }
+  })
+}
+
+/** One request to the worker, at the address it answers at; the response body is the caller's to read. */
+export function open(w: Worker, path: string, o: { method: string; headers?: Record<string, string>; body?: Buffer | string | Readable; timeoutMs?: number; connectMs?: number }): Promise<IncomingMessage> {
+  const go = async (): Promise<IncomingMessage> => {
+    const reached = await reach(w, o.connectMs ?? CONNECT_MS)
+    answered.set(w.id, reached.url)
+    const socket = reached.socket, url = new URL(path, reached.url)
     return new Promise((ok, fail) => {
       // once it is on its way the worker may have begun the work: a failure from here on is never "ask again"
       const stopped = (e: Error) => fail(new WorkerError(0, `The cloud worker stopped answering (${e.message}).`))
@@ -80,9 +112,7 @@ export function open(w: Worker, path: string, o: { method: string; headers?: Rec
       } else req.end(body as Buffer | string | undefined)
     })
   }
-  // another address only while nothing has been sent: it couldn't be reached there, or it wasn't this worker
-  const next = (i: number): Promise<IncomingMessage> => tryAt(i).catch(e => (e instanceof WorkerError && e.unsent && i + 1 < urls.length ? next(i + 1) : Promise.reject(e)))
-  return next(0)
+  return go()
 }
 
 async function read(res: IncomingMessage) {
