@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { MobileBridge } from '../src/main/mobile-bridge'
 import { signWorkerToken } from '../account/src/index'
-import { media, open, rpc, upload, WorkerError, type Worker } from '../chat-host/src/worker'
+import { addressOrder, media, open, rpc, upload, WorkerError, type Worker } from '../chat-host/src/worker'
+import { createServer as createTcp } from 'node:net'
 import { createServer as createTls, type Server as TlsServer } from 'node:tls'
 import { X509Certificate } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
@@ -166,3 +167,28 @@ describe('a person’s cloud worker, from the hosted server', () => {
     expect(Buffer.concat(chunks).toString()).toBe('234')
   })
 })
+
+describe('which of a worker’s addresses to try first', () => {
+  const urls = ['https://192.168.1.38:47833', 'https://172.24.0.1:47833', 'https://172.17.0.1:47833', 'https://100.126.164.98:47833', 'https://w1.mesh.manul.internal:47833']
+  it('the one that answered last time, then the mesh’s (how the cluster reaches workers), then the rest in order', () => {
+    expect(addressOrder(urls)).toEqual(['https://100.126.164.98:47833', 'https://w1.mesh.manul.internal:47833', 'https://192.168.1.38:47833', 'https://172.24.0.1:47833', 'https://172.17.0.1:47833'])
+    expect(addressOrder(urls, 'https://172.17.0.1:47833')[0]).toBe('https://172.17.0.1:47833')
+    expect(addressOrder(urls, 'https://gone:1')).toEqual(addressOrder(urls)) // one it no longer has: not tried
+  })
+
+  it('remembers the address that answered, so the next call doesn’t try the dead ones first', async () => {
+    const { worker } = await leasedWorker()
+    // an address that takes the connection and drops it (a worker's other network, from here): counted
+    let tried = 0
+    const dead = createTcp(s => { tried++; s.destroy() })
+    await new Promise<void>(ok => dead.listen(0, '127.0.0.1', ok))
+    cleanupsTcp.push(() => new Promise(ok => dead.close(() => ok(undefined))))
+    const w = { ...worker, id: 'w-remember', urls: [`https://127.0.0.1:${(dead.address() as { port: number }).port}`, ...worker.urls] }
+    expect(await rpc(w, 'project:recent', [])).toEqual([])
+    expect(tried).toBe(1)
+    expect(await rpc(w, 'project:recent', [])).toEqual([])
+    expect(tried).toBe(1)
+  })
+})
+const cleanupsTcp: (() => Promise<unknown>)[] = []
+afterEach(async () => { for (const c of cleanupsTcp.splice(0)) await c() })

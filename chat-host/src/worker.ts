@@ -35,11 +35,31 @@ function dial(w: Worker, url: URL, connectMs: number): Promise<TLSSocket> {
   })
 }
 
+/** The address each worker last answered at: tried first next time. */
+const answered = new Map<string, string>()
+// the mesh's addresses (Headscale gives 100.64.0.0/10, and names under mesh.manul.internal): how the cluster reaches a
+// worker. A worker also lists its home network and container bridges, which can't be reached from here and would each
+// be waited out before the mesh was tried.
+const onMesh = (url: string) => {
+  try {
+    const host = new URL(url).hostname
+    const m = /^100\.(\d+)\./.exec(host)
+    return (!!m && Number(m[1]) >= 64 && Number(m[1]) <= 127) || host.endsWith('.mesh.manul.internal')
+  } catch { return false }
+}
+/** The order to try a worker's addresses in: the one it last answered at, the mesh's, then the rest as it gave them. */
+export function addressOrder(urls: string[], last?: string) {
+  const rest = urls.filter(u => u !== last)
+  return [...(last && urls.includes(last) ? [last] : []), ...rest.filter(onMesh), ...rest.filter(u => !onMesh(u))]
+}
+
 /** One request to the worker, trying its addresses in turn; the response body is the caller's to read. */
 export function open(w: Worker, path: string, o: { method: string; headers?: Record<string, string>; body?: Buffer | string | Readable; timeoutMs?: number; connectMs?: number }): Promise<IncomingMessage> {
+  const urls = addressOrder(w.urls, answered.get(w.id))
   const tryAt = async (i: number): Promise<IncomingMessage> => {
-    const url = new URL(path, w.urls[i])
+    const url = new URL(path, urls[i])
     const socket = await dial(w, url, o.connectMs ?? CONNECT_MS)
+    answered.set(w.id, urls[i])
     return new Promise((ok, fail) => {
       // once it is on its way the worker may have begun the work: a failure from here on is never "ask again"
       const stopped = (e: Error) => fail(new WorkerError(0, `The cloud worker stopped answering (${e.message}).`))
@@ -61,7 +81,7 @@ export function open(w: Worker, path: string, o: { method: string; headers?: Rec
     })
   }
   // another address only while nothing has been sent: it couldn't be reached there, or it wasn't this worker
-  const next = (i: number): Promise<IncomingMessage> => tryAt(i).catch(e => (e instanceof WorkerError && e.unsent && i + 1 < w.urls.length ? next(i + 1) : Promise.reject(e)))
+  const next = (i: number): Promise<IncomingMessage> => tryAt(i).catch(e => (e instanceof WorkerError && e.unsent && i + 1 < urls.length ? next(i + 1) : Promise.reject(e)))
   return next(0)
 }
 
