@@ -70,8 +70,9 @@ export class People {
    *  copy made the link, or this one started again since), and can lease their worker all the same. */
   know(sub: string, key: Key) { if (!this.keys.has(sub)) this.keys.set(sub, key) }
 
-  /** Their cloud worker: the one leased, while the lease lasts, else a new lease. [fresh]: the one leased stopped
-   *  answering for them (it went, or the lease moved), so lease again. */
+  /** Their cloud worker: the one leased, while the lease lasts, else a new lease. [fresh]: the one leased says the
+   *  lease is no longer theirs, or can't be reached, so lease again. Always asking for the one they had: their space is
+   *  open on it, and another would have to restart into it. */
   async worker(person: Person, token: string | undefined, fresh = false): Promise<Worker> {
     const held = this.leases.get(person.sub)
     if (held && !fresh && held.expiresAt - 5 * 60_000 > this.o.now()) return held
@@ -81,7 +82,7 @@ export class People {
       // a key known from before: a video link can lease again without the chat's token
       const key = this.keys.get(person.sub) ?? (token ? await this.key(person, token) : undefined)
       if (!key) throw new AccountError(401, 'Connect AgentShot again.')
-      const out = await this.account('/v1/workers/lease', { authorization: `Bearer ${key.key}`, 'x-manul-key-id': key.keyId }, held && fresh ? {} : { workerId: held?.id })
+      const out = await this.account('/v1/workers/lease', { authorization: `Bearer ${key.key}`, 'x-manul-key-id': key.keyId }, held ? { workerId: held.id } : {})
       const w = out.worker as Worker | undefined
       if (!w || !Array.isArray(w.urls) || !w.urls.length || typeof w.token !== 'string' || typeof w.fingerprint !== 'string') throw new AccountError(502, 'No cloud worker came back. Try again in a moment.')
       const worker = { id: w.id, urls: w.urls, fingerprint: w.fingerprint, token: w.token, expiresAt: Number(w.expiresAt) || this.o.now() + 60 * 60_000 }

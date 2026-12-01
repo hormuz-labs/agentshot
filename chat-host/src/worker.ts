@@ -71,8 +71,9 @@ async function read(res: IncomingMessage) {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/** One of the bridge's calls (mobile-contract.ts), as the phone makes them. */
-export async function rpc(w: Worker, method: string, args: unknown[], timeoutMs = 30 * 60_000): Promise<unknown> {
+/** One of the bridge's calls (mobile-contract.ts), as the phone makes them. [timeoutMs]: how long it may stay silent;
+ *  a quick read is answered in seconds, so it doesn't hang on a worker that went quiet. */
+export async function rpc(w: Worker, method: string, args: unknown[], timeoutMs = 30_000): Promise<unknown> {
   const body = JSON.stringify({ method, args })
   const res = await open(w, '/rpc', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)) }, body, timeoutMs })
   const text = await read(res)

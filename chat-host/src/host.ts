@@ -38,6 +38,8 @@ type Options = {
   page(): string
   /** how long a video link plays (ms) */
   linkMs?: number
+  /** how long to wait for a worker restarting into the person's space, and how often to ask again */
+  retry?: { totalMs: number; stepMs: number }
   /** brings a video in from a link (add_video): see intake.ts */
   addVideo?(worker: Worker, url: string, dir?: string): Promise<{ dir: string; title?: string }>
 }
@@ -71,15 +73,29 @@ export function chatHost(o: Options) {
   const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
     res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body))
 
-  /** The worker answers for the person, leasing again once if the one held is gone or no longer theirs. Only when it
-   *  took nothing of the request (it couldn't be reached, or it refused the lease before doing anything): a call that
-   *  broke off halfway may have run, and is never run again. [whole]: the request can be sent again after a refusal
-   *  (not a file that arrives as it is sent). */
+  const retry = o.retry ?? { totalMs: 75_000, stepMs: 1500 }
+  /** The worker answers for the person. A stateless worker restarts into the person's space when it is leased: while
+   *  it says it's opening it (503, said before doing anything) or can't be reached at all mid-restart (nothing of the
+   *  request went), ask the same one again for a while. Leasing again then would move the lease and restart it once
+   *  more. Leased again: when it says the lease is no longer theirs (401, before doing anything), or still can't be
+   *  reached after the wait; always asking for the same worker back. A call that broke off halfway may have run, and
+   *  is never sent again. [whole]: the request can be sent again after a refusal (not a file sent as it arrives). */
   async function onWorker<T>(person: Person, token: string | undefined, run: (w: Worker) => Promise<T>, whole = true): Promise<T> {
-    const w = await o.people.worker(person, token)
-    try { return await run(w) } catch (e) {
-      if (!(e instanceof WorkerError) || !(e.unsent || (whole && e.status === 401))) throw e
-      return run(await o.people.worker(person, token, true))
+    let w = await o.people.worker(person, token)
+    const until = Date.now() + retry.totalMs
+    let leasedAgain = false
+    for (let step = 1; ; step++) {
+      try { return await run(w) } catch (e) {
+        if (!(e instanceof WorkerError)) throw e
+        if (whole && e.status === 401 && !leasedAgain) { leasedAgain = true; w = await o.people.worker(person, token, true); continue }
+        const waitable = e.unsent || (whole && e.status === 503)
+        if (waitable && Date.now() + retry.stepMs < until) {
+          await new Promise(ok => setTimeout(ok, Math.min(retry.stepMs * step, retry.stepMs * 4)))
+          continue
+        }
+        if (e.unsent && !leasedAgain) { leasedAgain = true; w = await o.people.worker(person, token, true); continue }
+        throw e
+      }
     }
   }
 
@@ -132,7 +148,8 @@ export function chatHost(o: Options) {
         return text(`Added to "${basename(made.dir)}"${made.title ? ` (${made.title})` : ''}. Use project "${basename(made.dir)}".`)
       }
       const p = pick(recent, typeof project === 'string' && project ? project : undefined)
-      const result = await onWorker(person, token, w => rpc(w, 'outside:call', [p.dir, name, args])) as Any
+      // a tool call may run a while (a render); a chat gives up after a few minutes, so this does too
+      const result = await onWorker(person, token, w => rpc(w, 'outside:call', [p.dir, name, args], 5 * 60_000)) as Any
       // the page's files: through links signed here for this person and project
       if (result?.structuredContent?.media === WORKER_MEDIA) {
         result.structuredContent.media = `${base}/media/${signLink(o.secret, { sub: person.sub, dir: p.dir, exp: Date.now() + linkMs, key: o.people.keyOf(person.sub) })}/`
@@ -140,6 +157,7 @@ export function chatHost(o: Options) {
       }
       return result
     } catch (e) {
+      console.error(`${name} for ${person.sub}:`, (e as Error).message)
       return text((e as Error).message || 'That didn’t work.', true)
     }
   }
@@ -158,11 +176,12 @@ export function chatHost(o: Options) {
       return json(res, 503, { error: 'AgentShot can’t check who is signed in just now. Try again in a moment.' }, { 'retry-after': '5' })
     }
     // not signed in (or no longer): where to sign in, as MCP has it
+    if (token && !person) console.error('a token Clerk didn’t know')
     if (!token || !person) return json(res, 401, { error: 'Connect AgentShot to sign in.' }, { 'www-authenticate': `Bearer resource_metadata="${metadata}"` })
     if (req.method !== 'POST') return json(res, 405, { error: 'Use POST.' }, { allow: 'POST' })
     const server = new Server({ name: 'agentshot', version: '1' }, { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS })
     server.setRequestHandler(ListToolsRequestSchema, async () => {
-      try { return { tools: await toolList(person, token) } } catch (e) { throw new McpError(-32000, e instanceof AccountError || e instanceof WorkerError ? e.message : 'AgentShot couldn’t list its tools.') }
+      try { return { tools: await toolList(person, token) } } catch (e) { console.error(`tools/list for ${person.sub}:`, (e as Error).message); throw new McpError(-32000, e instanceof AccountError || e instanceof WorkerError ? e.message : 'AgentShot couldn’t list its tools.') }
     })
     server.setRequestHandler(CallToolRequestSchema, async r => call(person, token, r.params.name, r.params.arguments || {}) as never)
     server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [{ uri: EDITOR_URI, name: 'AgentShot editor', mimeType: APP_MIME }] }))
@@ -173,7 +192,20 @@ export function chatHost(o: Options) {
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     res.on('close', () => { void transport.close(); void server.close() })
     await server.connect(transport)
-    await transport.handleRequest(req, res)
+    // which calls came, and what was said back when one was refused (for finding what a chat does differently)
+    const chunks: Buffer[] = []
+    for await (const c of req) chunks.push(c as Buffer)
+    const raw = Buffer.concat(chunks).toString('utf8')
+    let body: unknown
+    try { body = JSON.parse(raw) } catch { body = undefined }
+    const methods = (Array.isArray(body) ? body : [body]).map(m => (m as { method?: string })?.method).filter(Boolean)
+    const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse
+    res.end = ((...a: unknown[]) => {
+      if (res.statusCode >= 400) console.error(`refused ${methods.join(',') || '?'} (${res.statusCode}): ${String(a[0] ?? '').slice(0, 300)} · protocol ${req.headers['mcp-protocol-version'] ?? '-'} · accept ${req.headers.accept ?? '-'}`)
+      return end(...a)
+    }) as typeof res.end
+    if (methods.length) console.log(`  ${methods.join(',')}`)
+    await transport.handleRequest(req, res, body)
   }
 
   async function file(req: IncomingMessage, res: ServerResponse, path: string) {
@@ -190,7 +222,7 @@ export function chatHost(o: Options) {
     try {
       const up = await onWorker({ sub: link.sub }, undefined, async w => {
         const r = await media(w, link.dir, rel, headers, req.method)
-        if (r.statusCode === 401) { r.resume(); throw new WorkerError(401, 'lease moved') }
+        if (r.statusCode === 401 || r.statusCode === 503) { r.resume(); throw new WorkerError(r.statusCode, r.statusCode === 401 ? 'lease moved' : 'opening the space') }
         return r
       })
       const keep = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']
@@ -225,6 +257,11 @@ export function chatHost(o: Options) {
 
   return async (req: IncomingMessage, res: ServerResponse) => {
     const path = new URL(req.url || '/', 'http://x').pathname
+    // what came and how it went (never a token, a link or a file name)
+    if (path !== '/healthz') {
+      const at = Date.now(), shown = path.startsWith('/media/') ? '/media/…' : path.startsWith('/upload/') ? '/upload/…' : path
+      res.on('finish', () => console.log(`${req.method} ${shown} ${res.statusCode} ${Date.now() - at}ms ${req.headers['user-agent']?.slice(0, 40) ?? ''}`))
+    }
     try {
       if (path === '/healthz') return res.writeHead(200).end('ok')
       if (path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') {

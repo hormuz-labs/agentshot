@@ -17,7 +17,8 @@ import { APP_MIME, EDITOR_URI } from '../src/shared/editor-view'
 const cleanups: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c() })
 
-async function setup(o: { projects?: number; firstLeaseUrls?: string[] } = {}) {
+async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?: boolean; onLease?(n: number): void } = {}) {
+  const leases: unknown[] = []
   const root = await mkdtemp(join(tmpdir(), 'chat-host-')); cleanups.push(() => rm(root, { recursive: true, force: true }))
   const projects = await Promise.all(Array.from({ length: o.projects ?? 2 }, async (_, i) => {
     const dir = join(root, `film-${i + 1}`)
@@ -51,22 +52,26 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[] } = {}) {
     if (!into) projects.push({ dir, title: basename(file) })
     return { dir, title: basename(file) }
   })
-  const bridge: MobileBridge = new MobileBridge({ invoke, projects: () => projects, importFile, galleryFile: () => new Response(''), stateFile: join(root, 'bridge.json'), pool: true })
+  // a stateless worker, as the cloud ones are: it serves Maya once her space is open on it (it restarts into it)
+  const space = { open: o.opening ? undefined as string | undefined : 'user_maya' }
+  const bridge: MobileBridge = new MobileBridge({ invoke, projects: () => projects, importFile, galleryFile: () => new Response(''), stateFile: join(root, 'bridge.json'), pool: true, session: () => space.open, projectsRoot: () => root })
   cleanups.push(() => bridge.stop())
   const status = await bridge.start()
   const creds = bridge.workerCredentials() as { secret: string; fingerprint: string }
   const until = Date.now() + 60 * 60_000
   bridge.setLease({ userId: 'user_maya', until })
   // as if Maya made them (the bridge records that when a lessee creates a project)
-  for (const p of projects) (bridge as unknown as { claim(r: unknown, who: string): void }).claim(p, 'user_maya')
   // Clerk and the account service
-  let leases = 0
   const f = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url), bearer = /^Bearer (.+)$/.exec(new Headers(init?.headers).get('authorization') || '')?.[1]
     if (u.endsWith('/oauth/userinfo') && bearer === 'while-clerk-is-down') return new Response('down', { status: 502 })
     if (u.endsWith('/oauth/userinfo')) return bearer === 'maya-token' ? Response.json({ sub: 'user_maya', email: 'maya@example.com' }) : new Response('', { status: 401 })
     if (u.endsWith('/v1/key')) return Response.json({ key: 'sk-maya', key_id: 'vk-maya' })
-    if (u.endsWith('/v1/workers/lease')) return Response.json({ worker: { id: 'w1', urls: (++leases === 1 && o.firstLeaseUrls) || status.addresses.slice(0, 1), fingerprint: creds.fingerprint, token: signWorkerToken(creds.secret, 'user_maya', true, until), expiresAt: until } })
+    if (u.endsWith('/v1/workers/lease')) {
+      leases.push(JSON.parse(String(init?.body || '{}')))
+      if (o.onLease) o.onLease(leases.length)
+      return Response.json({ worker: { id: 'w1', urls: (leases.length === 1 && o.firstLeaseUrls) || status.addresses.slice(0, 1), fingerprint: creds.fingerprint, token: signWorkerToken(creds.secret, 'user_maya', true, until), expiresAt: until } })
+    }
     return new Response('', { status: 404 })
   })
   const people = new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch })
@@ -76,7 +81,7 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[] } = {}) {
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
   // the public address is where the server is: build it again knowing its port
   server.removeAllListeners('request')
-  server.on('request', chatHost({ publicUrl: base, clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html><title>editor</title>' }))
+  server.on('request', chatHost({ publicUrl: base, clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html><title>editor</title>', retry: { totalMs: 5000, stepMs: 100 } }))
   const chat = async (token = 'maya-token') => {
     const client = new Client({ name: 'claude.ai', version: '1' })
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }))
@@ -91,7 +96,7 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[] } = {}) {
     return `http://127.0.0.1:${(copy.address() as { port: number }).port}`
   }
   const asked = (path: string) => f.mock.calls.filter(c => String(c[0]).endsWith(path)).length
-  return { base, chat, invoke, projects, importFile, anotherCopy, asked }
+  return { base, chat, invoke, projects, importFile, anotherCopy, asked, space, bridge, leases, until }
 }
 
 const send = (url: string, method: string, body?: Buffer, headers: Record<string, string> = {}) => new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((ok, fail) => {
@@ -259,5 +264,38 @@ describe('bringing a video in from the editor page', () => {
     const { chat } = await setup({ projects: 1 })
     const opened = await (await chat()).callTool({ name: 'open_editor', arguments: {} }) as { structuredContent: { upload?: boolean } }
     expect(opened.structuredContent.upload).toBe(true)
+  })
+})
+
+describe('a cloud worker restarting into the person’s space', () => {
+  it('is waited for (it says it is opening their space), then answers, without leasing another', async () => {
+    const { chat, space, leases } = await setup({ opening: true })
+    const c = await chat()
+    setTimeout(() => { space.open = 'user_maya' }, 600)
+    const listed = await c.callTool({ name: 'projects', arguments: {} }) as { isError?: boolean; content: { text: string }[] }
+    expect(listed.isError).toBeFalsy()
+    expect(listed.content[0].text).toMatch(/^film-2/)
+    expect(leases).toHaveLength(1)
+  })
+
+  it('says so, in a while, when it never opens', async () => {
+    const { chat } = await setup({ opening: true })
+    const at = Date.now()
+    const r = await (await chat()).callTool({ name: 'projects', arguments: {} }) as { isError?: boolean; content: { text: string }[] }
+    expect(r.isError).toBe(true)
+    expect(r.content[0].text).toMatch(/Opening your space/)
+    expect(Date.now() - at).toBeLessThan(15_000)
+  })
+
+  it('leases again, asking for the same worker, only when the lease is no longer theirs', async () => {
+    let bridgeRef: MobileBridge | undefined
+    const s = await setup({ onLease: n => { if (n === 2) bridgeRef!.setLease({ userId: 'user_maya', until: Date.now() + 60 * 60_000 }) } })
+    bridgeRef = s.bridge
+    const c = await s.chat()
+    expect((await c.callTool({ name: 'projects', arguments: {} }) as { isError?: boolean }).isError).toBeFalsy()
+    s.bridge.setLease({ userId: 'user_sam', until: s.until }) // the lease moved on
+    const again = await c.callTool({ name: 'projects', arguments: {} }) as { isError?: boolean }
+    expect(again.isError).toBeFalsy()
+    expect(s.leases).toEqual([{}, { workerId: 'w1' }])
   })
 })
