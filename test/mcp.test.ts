@@ -309,6 +309,8 @@ describe('the editor inside Claude and ChatGPT (an MCP App)', () => {
     const whole = await get(base + 'media/talk.mp4', { origin: 'https://abc.claudemcpcontent.com' })
     expect(whole).toMatchObject({ status: 200, body: '0123456789' })
     expect(whole.headers['content-type']).toBe('video/mp4')
+    // the editor's player loads in CORS mode (its live mix and snapshots read the video): the link says anyone may read it
+    expect(whole.headers['access-control-allow-origin']).toBe('*')
     expect(await get(base + 'media/talk.mp4', { range: 'bytes=2-4' })).toMatchObject({ status: 206, body: '234' })
   })
 

@@ -354,6 +354,9 @@ export class OutsideAccess {
     try { rel = decodeURIComponent(m[2]) } catch { return missing() }
     const now = this.editor.snapshot?.(dir)
     if (!now || !servable(now.project, rel)) return missing()
+    // the editor's player loads in CORS mode (its live mix and snapshots read the video): the link carries its own key,
+    // and no cookie or token comes with it, so any page holding it may read it
+    res.setHeader('access-control-allow-origin', '*')
     try { await serveMobileMedia(req, res, join(dir, rel)) } catch { if (!res.headersSent) missing(); else res.destroy() }
   }
 

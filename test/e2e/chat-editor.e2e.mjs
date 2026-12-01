@@ -1,0 +1,191 @@
+// AgentShot's editor inside a chat, the way a person uses it: the real app's MCP server, its editor page hosted as
+// Claude and ChatGPT host it (a sandboxed frame speaking MCP Apps, tool calls going through the chat), and a video like
+// a phone's (1080×1920, 60 fps). Open the editor, watch the picture come, play it, leave it be (it must not reload or go
+// black), split it, save it as a version (a render), export it. Each step is timed and printed; slow steps fail.
+// Run: npx electron-vite build && node test/e2e/chat-editor.e2e.mjs
+import { _electron as electron } from 'playwright-core'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { dismissOnboarding } from './onboarding.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
+import { bundledBinary } from './helpers.mjs'
+
+const root = join(import.meta.dirname, '..', '..')
+const tmp = mkdtempSync(join(tmpdir(), 'agentshot-chat-editor-'))
+const home = join(tmp, 'home'); mkdirSync(home, { recursive: true })
+// a phone's video: tall, 60 fps, with sound, 20 s
+const video = join(tmp, 'phone-clip.mp4')
+execFileSync(bundledBinary('ffmpeg'), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1920:r=60:d=20', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=20',
+  '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', video])
+
+/** How long each step took, for the table at the end; and the most each may take. */
+const steps = []
+async function step(name, limitMs, run) {
+  const at = Date.now()
+  try { return await run() } finally {
+    const ms = Date.now() - at
+    steps.push({ name, ms, limitMs })
+    console.log(`${ms > limitMs ? '✗' : '✓'} ${name}: ${(ms / 1000).toFixed(1)} s${ms > limitMs ? ` (over ${limitMs / 1000} s)` : ''}`)
+  }
+}
+const said = r => r.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
+
+const app = await electron.launch({ cwd: root, args: ['.', `--user-data-dir=${join(tmp, 'ud')}`, ...(process.platform === 'linux' ? ['--password-store=basic'] : [])],
+  env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData'), XDG_CONFIG_HOME: '', CODEX_HOME: '', MANUL_PROJECTS: join(tmp, 'projects') } })
+let chatServer, client
+try {
+  if (process.platform === 'linux') await app.evaluate(({ safeStorage }) => safeStorage.setUsePlainTextEncryption(true))
+  const win = await app.firstWindow()
+  await win.waitForSelector('text=What are we making?')
+  await dismissOnboarding(win)
+  const project = await step('bring the video in (a new project)', 60_000, () => win.evaluate(f => window.agentshot.project.create(f), video))
+
+  // AgentShot's MCP server on, and a chat connected to it (as the Claude app is, through the launcher)
+  await win.evaluate(() => window.agentshot.outside.set(true))
+  const state = JSON.parse(readFileSync(join(tmp, 'ud', 'outside.json'), 'utf8'))
+  client = new Client({ name: 'chat', version: '1' })
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${state.port}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${state.token}` } } }))
+  const page = (await client.readResource({ uri: 'ui://agentshot/editor.html' })).contents[0].text
+
+  // the chat: a page with the editor in a sandboxed frame; its tool calls go through here to AgentShot, as a chat's do
+  const messages = []
+  chatServer = createServer(async (req, res) => {
+    if (req.url === '/page') return res.writeHead(200, { 'content-type': 'text/html' }).end(page)
+    if (req.url === '/call') {
+      let body = ''; for await (const c of req) body += c
+      const { name, args } = JSON.parse(body)
+      // the page keeps looking at the project: a call still on its way when the test ends is no failure of the test
+      const r = await client.callTool({ name, arguments: args }).catch(e => ({ isError: true, content: [{ type: 'text', text: String(e.message) }] }))
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(r))
+    }
+    if (req.url === '/said') {
+      let body = ''; for await (const c of req) body += c
+      messages.push(JSON.parse(body)); return res.writeHead(200).end('{}')
+    }
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><meta charset=utf-8><title>Chat</title><body style="margin:0;background:#fff">
+<iframe id=f sandbox="allow-scripts" allow="microphone" style="width:100%;height:760px;border:0"></iframe>
+<script>
+const f = document.getElementById('f'), send = m => f.contentWindow.postMessage(m, '*')
+window.openEditor = r => send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r })
+window.ready = new Promise(ok => { window.isReady = ok })
+addEventListener('message', async e => { if (e.source !== f.contentWindow) return; const m = e.data
+  if (m.method === 'ui/initialize') send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: m.params.protocolVersion, hostInfo: { name: 'chat', version: '1' }, hostCapabilities: {}, hostContext: { theme: 'dark', displayMode: 'inline', availableDisplayModes: ['inline'] } } })
+  else if (m.method === 'ui/notifications/initialized') window.isReady()
+  else if (m.method === 'tools/call') { const r = await fetch('/call', { method: 'POST', body: JSON.stringify({ name: m.params.name, args: m.params.arguments }) }).then(r => r.json()); send({ jsonrpc: '2.0', id: m.id, result: r }) }
+  else if (m.method === 'ui/message' || m.method === 'ui/update-model-context') { await fetch('/said', { method: 'POST', body: JSON.stringify(m) }); send({ jsonrpc: '2.0', id: m.id, result: {} }) }
+  else if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
+</script>`)
+  })
+  await new Promise(ok => chatServer.listen(0, '127.0.0.1', ok))
+  const chatUrl = `http://127.0.0.1:${chatServer.address().port}/`
+  // the chat in a window of its own
+  const [chat] = await Promise.all([
+    app.waitForEvent('window'),
+    app.evaluate(({ BrowserWindow }, url) => { const w = new BrowserWindow({ width: 1200, height: 800, show: true }); void w.loadURL(url) }, chatUrl),
+  ])
+  await chat.waitForFunction(() => window.ready)
+  await chat.evaluate(() => window.ready)
+  const editor = () => chat.frames().find(fr => fr !== chat.mainFrame())
+
+  // 1. the model opens the editor: the tool's result goes to the page
+  const opened = await step('open_editor answers', 10_000, () => client.callTool({ name: 'open_editor', arguments: {} }))
+  assert.ok(!opened.isError, said(opened))
+  await chat.evaluate(r => window.openEditor(r), opened)
+
+  // 2. the picture: the editor's player has the video, ready to show a frame
+  await step('the picture shows', 20_000, () => editor().waitForFunction(() => {
+    const v = document.querySelector('[data-tour="picture"] video')
+    return v && v.readyState >= 2
+  }, null, { timeout: 60_000 }).catch(async e => {
+    // what the player was doing, to know why
+    console.log(await editor()?.evaluate(() => ({
+      videos: [...document.querySelectorAll('video')].map(v => ({ src: v.getAttribute('src')?.slice(0, 120), ready: v.readyState, network: v.networkState, error: v.error && `${v.error.code} ${v.error.message}` })),
+      text: document.body.innerText.slice(0, 300),
+    })).catch(err => String(err)))
+    throw e
+  }))
+  const through = await editor().evaluate(() => document.querySelector('[data-tour="picture"] video').src.startsWith('data:') ? 'through MCP (copies)' : 'from its address')
+  console.log(`  video plays ${through}`)
+  // from here on, count every time the player starts loading again (a reload: the picture goes black)
+  await editor().evaluate(() => {
+    window.reloads = 0
+    for (const v of document.querySelectorAll('video')) v.addEventListener('loadstart', () => { window.reloads++ })
+  })
+
+  // 3. it plays
+  await step('it plays (3 s of film advance)', 15_000, async () => {
+    await editor().getByRole('button', { name: 'Play', exact: true }).click()
+    await editor().waitForFunction(() => document.querySelector('[data-tour="picture"] video').currentTime > 3, null, { timeout: 60_000 })
+    await editor().getByRole('button', { name: 'Pause', exact: true }).click()
+  })
+
+  // 4. left alone while the editor keeps looking at the project: no reloads, no black
+  await new Promise(ok => setTimeout(ok, 8000))
+  const reloads = await editor().evaluate(() => window.reloads)
+  console.log(`${reloads ? '✗' : '✓'} left alone 8 s: ${reloads} reloads of the video`)
+  assert.equal(reloads, 0, 'the video reloads (goes black) while nothing changes')
+
+  // 5. a note at the playhead: a box to type in opens there, and what is typed goes to the chat as the user's message,
+  // saying where in the film it points
+  await step('a note goes to the chat', 10_000, async () => {
+    await editor().getByRole('button', { name: 'Note', exact: true }).click()
+    const ask = editor().getByRole('textbox', { name: 'What should change here?' })
+    await ask.fill('make this part brighter')
+    await ask.press('Enter')
+    for (let i = 0; i < 100 && !messages.some(m => m.method === 'ui/message'); i++) await new Promise(ok => setTimeout(ok, 100))
+  })
+  const note = messages.find(m => m.method === 'ui/message')
+  assert.ok(note, 'the note reached the chat')
+  assert.match(note.params.content[0].text, /^At 0:0\d\.\d: make this part brighter/)
+  assert.match(note.params.content[0].text, /film time \d/)
+
+  // 6. split at the playhead, from the editor's own button: the film is two pieces
+  await step('split', 10_000, async () => {
+    await editor().getByRole('button', { name: 'Split', exact: true }).click()
+    await editor().getByRole('button', { name: 'Save as version' }).waitFor({ timeout: 30_000 })
+  })
+  const afterSplit = JSON.parse(said(await client.callTool({ name: 'project_state', arguments: {} })))
+  assert.equal(afterSplit.timeline.pieces.length, 2, 'the film is in two pieces after Split')
+  assert.ok(messages.some(m => m.method === 'ui/update-model-context' && /changed the edit by hand/.test(JSON.stringify(m))), 'the chat’s model heard of the edit')
+
+  // 7. save it as a version: a render; it becomes the version on screen
+  const versions = afterSplit.versions.length
+  await step('save as version (render)', 120_000, async () => {
+    await editor().getByRole('button', { name: 'Save as version' }).click()
+    for (;;) {
+      const now = JSON.parse(said(await client.callTool({ name: 'project_state', arguments: {} })))
+      if (now.versions.length > versions) break
+      await new Promise(ok => setTimeout(ok, 1000))
+    }
+  })
+
+  // 8. export it, as the chat's model would
+  const exported = await step('export', 120_000, async () => {
+    // asked as the chat asks it, raw, to see what comes back when it fails
+    const r = await fetch(`http://127.0.0.1:${state.port}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${state.token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'tools/call', params: { name: 'export_video', arguments: { preset: 'original', captions: 'none' } } }) })
+    const text = await r.text()
+    if (r.status !== 200) throw new Error(`export: ${r.status} ${text.slice(0, 300)}`)
+    return JSON.parse(text).result
+  })
+  assert.ok(!exported.isError, said(exported))
+  const file = /Exported (\S+?)(?: and|\.$)/.exec(said(exported))?.[1]
+  assert.ok(file && existsSync(isAbsolute(file) ? file : join(project.dir, file)), `the export is on disk: ${said(exported)}`)
+
+  console.log('\nstep                                 time    limit')
+  for (const s of steps) console.log(`${s.name.padEnd(36)} ${(s.ms / 1000).toFixed(1).padStart(5)} s ${(s.limitMs / 1000).toFixed(0).padStart(5)} s`)
+  const slow = steps.filter(s => s.ms > s.limitMs)
+  assert.equal(slow.length, 0, `too slow: ${slow.map(s => s.name).join(', ')}`)
+  console.log('\nchat editor e2e: ok')
+} finally {
+  await client?.close().catch(() => {})
+  chatServer?.close()
+  await app.close()
+}

@@ -65,7 +65,8 @@ export class MediaSource {
   async probe(rel: string, ms = 6000): Promise<Probe> {
     const { base } = this.where()
     const v = document.createElement('video')
-    v.muted = true; v.preload = 'metadata'
+    // as the player loads it (Stage, in CORS mode): a check that passes where the player fails would keep the address
+    v.muted = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous'
     const got = await new Promise<Probe>(done => {
       const t = setTimeout(() => done('slow'), ms)
       v.onloadedmetadata = () => { clearTimeout(t); done('ok') }
