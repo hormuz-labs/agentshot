@@ -248,7 +248,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage(p, ref) {
         <>
           <div className="absolute overflow-hidden" data-video-viewport style={{ left: rect.left, top: rect.top, width: rect.w, height: rect.h }}>
             {[a, b].map((r, k) => (
-              <video key={`edit-${k}`} ref={r} crossOrigin="anonymous" playsInline preload="auto" className="invisible absolute" style={sourceRect}
+              <video key={`edit-${k}`} ref={r} crossOrigin="anonymous" playsInline preload="auto" className="invisible absolute max-h-none max-w-none" style={sourceRect}
                 onLoadedMetadata={e => { measure(); setSourceSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }) }} data-edit-player={k} />
             ))}
           </div>
@@ -291,7 +291,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage(p, ref) {
               onPointerUp={e => { e.stopPropagation(); const next = cameraDrag.current?.next; cameraDrag.current = null; setDraftCameraFrame(null); if (next) p.onCameraLayout?.(next) }}
               onPointerCancel={() => { cameraDrag.current = null; setDraftCameraFrame(null) }}
               onWheel={e => { if (p.cameraMode === 'frame') { e.stopPropagation(); e.preventDefault(); p.onCameraLayout?.({ framing: framing({ ...f, zoom: f.zoom * (e.deltaY < 0 ? 1.05 : 0.95) }, 'cover') }) } }}>
-              <video ref={camera} src={p.edit!.cameraUrl} crossOrigin="anonymous" playsInline preload="auto" muted data-demo-camera
+              <video ref={camera} src={p.edit!.cameraUrl} crossOrigin="anonymous" playsInline preload="auto" muted data-demo-camera className="max-h-none max-w-none"
                 onLoadedMetadata={e => setCameraSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })}
                 style={{ position: 'absolute', width: cameraSize.width * cropScale, height: cameraSize.height * cropScale,
                   clipPath: crop ? `inset(${crop.y * 100}% ${(1 - crop.x - crop.w) * 100}% ${(1 - crop.y - crop.h) * 100}% ${crop.x * 100}%)` : undefined,

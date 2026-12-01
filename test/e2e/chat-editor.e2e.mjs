@@ -185,6 +185,33 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     }
   })
 
+  // 8b. a zoom (as Claude sets one, set_video_framing): the picture is drawn twice the frame's size and the frame shows
+  // the middle of it, not a thin strip (a <video> is no wider than its box unless told, and was squeezed)
+  await step('a zoom shows as a zoom', 15_000, async () => {
+    const tl = JSON.parse(said(await client.callTool({ name: 'project_state', arguments: {} }))).timeline
+    // every piece, so the one on screen is zoomed wherever the playhead is
+    const ids = tl.pieces.map(line => line.split(' ')[0])
+    const set = await client.callTool({ name: 'set_video_framing', arguments: { ids, framing: { fit: 'contain', zoom: 2, x: 0, y: 0 } } })
+    assert.ok(!set.isError, said(set))
+    await editor().locator('[data-film-tools]').isVisible() // the panel is the whole editor here
+    await editor().getByRole('button', { name: 'Play', exact: true }).click()
+    await editor().getByRole('button', { name: 'Pause', exact: true }).click()
+    const drawn = await editor().waitForFunction(() => {
+      const view = document.querySelector('[data-video-viewport]')?.getBoundingClientRect()
+      const v = [...document.querySelectorAll('[data-edit-player]')].find(el => getComputedStyle(el).visibility !== 'hidden')?.getBoundingClientRect()
+      return view && v && view.width > 0 && v.width / view.width > 1.5 ? { ratio: v.width / view.width, left: v.left - view.left, viewW: view.width } : false
+    }, null, { timeout: 10_000 }).then(h => h.jsonValue()).catch(async e => {
+      console.log(await editor().evaluate(() => ({
+        view: document.querySelector('[data-video-viewport]')?.getBoundingClientRect().toJSON(),
+        players: [...document.querySelectorAll('[data-edit-player]')].map(el => ({ rect: el.getBoundingClientRect().toJSON(), style: el.getAttribute('style'), vis: getComputedStyle(el).visibility, maxW: getComputedStyle(el).maxWidth, src: el.getAttribute('src')?.slice(-30) })),
+        main: !!document.querySelector('[data-tour="picture"] video:not([data-edit-player])'),
+      })))
+      throw e
+    })
+    assert.ok(Math.abs(drawn.ratio - 2) < 0.05, `the picture is ${drawn.ratio.toFixed(2)}× the frame, not 2×`)
+    assert.ok(Math.abs(drawn.left + drawn.viewW / 2) < 4, 'centred: half a frame off to the left')
+  })
+
   // 9. export it, as the chat's model would
   const exported = await step('export', 120_000, async () => {
     // asked as the chat asks it, raw, to see what comes back when it fails
