@@ -21,6 +21,10 @@ chat-host ──/oauth/userinfo──▶ Clerk                          who is i
   `add_files` (a path on a computer) is left out; `add_video` takes a link instead: an https address the person gives,
   or the link ChatGPT gives a tool for an attached file. Only https and public addresses are fetched
   ([src/intake.ts](src/intake.ts)).
+- **Guides:** `read_guide` serves AgentShot's skills (how its own agent does each kind of work well: Reels, talking
+  heads, promos, titles, music, cleanup…, and the person's own), the same files its agent reads, from the worker
+  ([src/main/guides.ts](../src/main/guides.ts)). The app-only ones (its browser, demo and walkthrough filming) stay in
+  the app.
 - **The editor:** `ui://agentshot/editor.html`, the same file AgentShot serves on a computer. Its video plays from
   `/media/<signed link>/<file>` here: a link is for one person and one project, and runs out after six hours.
 - **Credits:** work on the worker is charged to the person's wallet as it is from the phone. The chat's own model

@@ -34,6 +34,7 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?
       { name: 'open_editor', description: 'the editor', inputSchema: { type: 'object' }, _meta: { ui: { resourceUri: EDITOR_URI } } },
       { name: 'project_state', description: 's', inputSchema: { type: 'object' } },
     ]
+    if (method === 'outside:guide') return { content: [{ type: 'text', text: `guide ${(args as string[]).join(' ')}` }] }
     if (method === 'outside:call') {
       const [dir, name] = args as [string, string]
       // the worker goes away in the middle of the work
@@ -318,5 +319,17 @@ describe('asking the worker less', () => {
     const named = await c.callTool({ name: 'project_state', arguments: { project: 'film-2' } }) as { isError?: boolean; content: { text: string }[] }
     expect(named.isError).toBeFalsy()
     expect(named.content[0].text).toBe(`project_state on ${projects[1].dir}`)
+  })
+})
+
+describe('AgentShot’s guides from the web', () => {
+  it('reads a guide with no project at all, and says in its instructions to read the one that fits', async () => {
+    const { chat, invoke } = await setup({ projects: 0 })
+    const c = await chat()
+    const r = await c.callTool({ name: 'read_guide', arguments: { name: 'short-form', file: 'references/captions.md' } }) as { isError?: boolean; content: { text: string }[] }
+    expect(r.isError).toBeFalsy()
+    expect(r.content[0].text).toBe('guide short-form references/captions.md')
+    expect(invoke).toHaveBeenCalledWith('outside:guide', ['short-form', 'references/captions.md'])
+    expect(c.getInstructions()).toMatch(/read_guide/)
   })
 })

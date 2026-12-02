@@ -83,6 +83,7 @@ import { duckEnvelope, mixArgs, mixCommands, regionsOnTimeline, type Mix } from 
 import { spawn } from 'node:child_process'
 import { BIN, FFMPEG, FFPROBE, probe } from './media'
 import { ChatPreviews } from './chat-previews'
+import { guidesOf, readGuide } from './guides'
 import { exportForEditors } from './handoff'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -1227,6 +1228,9 @@ function wire() {
     snapshot: dir => { const p = open.get(dir); return p && { project: p, edited: editedOf(p) } },
     page: () => readFileSync(join(import.meta.dirname, 'mcp-app', 'editor.html'), 'utf8'),
     preview: (dir, rel, signal) => chatPreviews.get(dir, rel, signal),
+    // AgentShot's guides (its skills switched on, the person's own too), for agents outside the app
+    guides: () => (skills ? guidesOf(skills.enabled()) : []),
+    guide: (id, file) => { if (!skills) throw new Error('AgentShot is still starting. Try again in a moment.'); return readGuide(skills.enabled(), id, file) },
     // the film panel's own calls, run as the window's are (mcp.ts checks which and with what, as the phone's bridge does)
     invoke: async (method, args) => {
       const handler = handlers.get(method)
@@ -1241,6 +1245,7 @@ function wire() {
   // own address where WORKER_MEDIA stands. Whoever calls isn't at this computer: no add_files (any path on it), no
   // file manager or save dialog.
   ipcMain.handle('outside:tools', () => toolList(outsideEditor, true))
+  ipcMain.handle('outside:guide', (_e, name: string, file?: string) => callTool(outsideEditor, 'read_guide', { name, ...(file ? { file } : {}) }, AbortSignal.timeout(30_000), 'Chat'))
   ipcMain.handle('outside:call', async (_e, dir: string, name: string, args: Record<string, unknown>) => {
     if (!open.has(dir)) await handlers.get('project:open')!(undefined as unknown as Electron.IpcMainInvokeEvent, dir)
     return callTool(outsideEditor, name, { ...args, project: dir }, AbortSignal.timeout(30 * 60_000), 'Chat', () => WORKER_MEDIA, true)

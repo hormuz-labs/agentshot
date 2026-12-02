@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 // plugin/src/version.ts
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 
 // plugin/src/launcher.ts
 var PROTOCOL = "2025-06-18";

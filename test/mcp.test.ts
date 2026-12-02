@@ -459,3 +459,55 @@ describe('the editor inside Claude and ChatGPT (an MCP App)', () => {
     expect((await run('project:revealFile', [dir, 'media/talk.mp4'], false)).isError).toBeFalsy()
   })
 })
+
+describe('AgentShot’s guides, for agents outside the app', () => {
+  const guides = [{ id: 'short-form', description: 'Vertical videos for Reels, TikTok and Shorts.' }, { id: 'motion-design', description: 'Title cards and lower thirds.' }, { id: 'house-style', description: 'Yellow captions.', own: true }]
+  const withGuides = (over: Partial<Editor> = {}) => editor({
+    tools: () => [{ name: 'create_clip', description: 'Make a motion clip.', parameters: { type: 'object', properties: {} } }],
+    guides: () => guides,
+    guide: vi.fn((id: string, file?: string) => { if (id === 'nope') throw new Error('No guide called "nope".'); return `guide ${id}${file ? ` file ${file}` : ''}` }),
+    ...over,
+  })
+
+  it('lists every guide in read_guide’s description, so an agent knows them from the start', () => {
+    const t = toolList(withGuides()).find(x => x.name === 'read_guide')!
+    expect(t.description).toMatch(/Read the one that fits before that kind of work/)
+    for (const g of guides.filter(x => !x.own)) expect(t.description).toContain(`${g.id}: ${g.description}`)
+    expect(t.description).toContain('house-style (the user’s own)')
+    expect(t.inputSchema.properties).toHaveProperty('name')
+    expect(t.inputSchema.properties).toHaveProperty('file')
+    expect(t.inputSchema.properties).not.toHaveProperty('project') // a guide isn't about one project
+  })
+
+  it('has no read_guide where there are no guides', () => {
+    expect(toolList(editor()).map(t => t.name)).not.toContain('read_guide')
+    expect(toolList(withGuides({ guides: () => [] })).map(t => t.name)).not.toContain('read_guide')
+  })
+
+  it('reads a guide, and a file it names, without needing an open project', async () => {
+    const e = withGuides({ projects: () => [] })
+    expect((await callTool(e, 'read_guide', { name: 'short-form' }, never)).content[0]).toEqual({ type: 'text', text: 'guide short-form' })
+    expect((await callTool(e, 'read_guide', { name: 'short-form', file: 'references/captions.md' }, never)).content[0]).toEqual({ type: 'text', text: 'guide short-form file references/captions.md' })
+    expect(e.guide).toHaveBeenCalledWith('short-form', 'references/captions.md')
+    const bad = await callTool(e, 'read_guide', { name: 'nope' }, never)
+    expect(bad.isError).toBe(true)
+  })
+
+  it('says to read motion-design the first time a clip is made without it, once', async () => {
+    const e = withGuides()
+    const first = await callTool(e, 'create_clip', {}, never)
+    expect(first.content.at(-1)).toMatchObject({ type: 'text', text: expect.stringMatching(/read_guide motion-design/) })
+    const again = await callTool(e, 'create_clip', {}, never)
+    expect(JSON.stringify(again)).not.toMatch(/read_guide motion-design/)
+    // read first: no reminder
+    const e2 = withGuides()
+    await callTool(e2, 'read_guide', { name: 'motion-design' }, never)
+    expect(JSON.stringify(await callTool(e2, 'create_clip', {}, never))).not.toMatch(/read_guide motion-design/)
+  })
+
+  it('tells agents in the server’s instructions to read the guide that fits', async () => {
+    const r = await running(withGuides())
+    const c = await connect(r.url, r.token)
+    expect(c.getInstructions()).toMatch(/read_guide/)
+  })
+})

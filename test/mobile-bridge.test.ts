@@ -283,6 +283,14 @@ it('takes several notes given together, and no more than a batch', () => {
   expect(() => mobileArgs('agent:send', ['/p', { text: '', notes: [{ text: 'x', extra: 1 }] }])).toThrow()
 })
 
+it('reads AgentShot’s guides for the hosted server, about no project', () => {
+  expect(mobileArgs('outside:guide', ['short-form'])).toEqual(['short-form'])
+  expect(mobileArgs('outside:guide', ['video-editing', 'references/craft.md'])).toEqual(['video-editing', 'references/craft.md'])
+  expect(projectArgument('outside:guide')).toBe(false)
+  expect(() => mobileArgs('outside:guide', ['../etc'])).toThrow()
+  expect(() => mobileArgs('outside:guide', ['short-form', 'x'.repeat(300)])).toThrow()
+})
+
 it('runs the MCP tools for the hosted server, on one of the caller’s own projects', () => {
   // AgentShot in Claude or ChatGPT (chat-host) lists and calls the same tools as the MCP server on a computer
   expect(mobileArgs('outside:tools', [])).toEqual([])

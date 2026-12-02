@@ -15,6 +15,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, McpError, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { OutsideStatus } from '../shared/outside'
 import type { Project } from '../shared/types'
+import type { Guide } from './guides'
 import { APP_MIME, EDITOR_CALLS, EDITOR_URI, editorView, servable } from '../shared/editor-view'
 import { mobileArgs, mobileSchemas, projectArgument } from './mobile-contract'
 import { z } from 'zod'
@@ -43,6 +44,10 @@ export type Editor = {
   page?(): string
   /** A light copy of a project file for the editor page to play (small, H.264), made once: its absolute path. */
   preview?(dir: string, rel: string, signal: AbortSignal): Promise<string>
+  /** AgentShot's guides (its skills, src/main/guides.ts): how each kind of work is done well. */
+  guides?(): Guide[]
+  /** A guide's instructions, or a file it names. */
+  guide?(id: string, file?: string): string
   /** Runs one of the app's own calls (as the phone's bridge does) for the editor page: see EDITOR_CALLS. */
   invoke?(method: string, args: unknown[]): Promise<unknown>
 }
@@ -67,6 +72,8 @@ const INSTRUCTIONS =
   `propose_version. The user sees a before/after and keeps it or sends it back; make one proposal per request.\n` +
   `- Titles, lower thirds and captions are motion clips: create_clip, then insert_clip or overlay_clip.\n` +
   `- To use a file from elsewhere on this computer, add it with add_files first.\n` +
+  `- How AgentShot does each kind of work well (Reels and Shorts, talking heads, promos, titles, music, cleanup…) is in its ` +
+  `guides: read the one that fits with read_guide before that kind of work (its description lists them).\n` +
   `- Every tool takes an optional "project" (a name from the projects tool) when more than one is open.\n` +
   `The project folder is yours to read; change the film only through these tools.`
 
@@ -159,12 +166,28 @@ function editorArgs(method: string, args: unknown, dir: string, remote = false):
 }
 const hasEditor = (editor: Editor) => !!editor.snapshot && !!editor.page
 
+/** read_guide, its description listing the guides there are (so an agent knows them from the start, as AgentShot's own
+ *  agent knows its skills), or nothing when there are none. */
+function guideTool(editor: Editor): OutsideTool[] {
+  const guides = editor.guide ? editor.guides?.() ?? [] : []
+  if (!guides.length) return []
+  return [{
+    name: 'read_guide',
+    description: 'How AgentShot does a kind of work well, as its own editing agent does it. Read the one that fits before that kind of ' +
+      'work, and any file it names (with file). The guides:\n' + guides.map(g => `- ${g.id}${g.own ? ' (the user’s own)' : ''}: ${g.description}`).join('\n'),
+    parameters: { type: 'object', properties: { name: { type: 'string', enum: guides.map(g => g.id) }, file: { type: 'string', description: 'a file the guide names, e.g. references/craft.md' } }, required: ['name'] },
+  }]
+}
+// which guides an agent has read here: the first clip made without motion-design gets a word about it
+const guidesRead = new WeakMap<Editor, { read: Set<string>; told: Set<string> }>()
+const readState = (e: Editor) => { let s = guidesRead.get(e); if (!s) guidesRead.set(e, s = { read: new Set(), told: new Set() }); return s }
+
 /** Every tool an outside agent sees, each taking an optional project. [remote]: the agent isn't on this computer (it
  *  comes through the bridge), so nothing that reads this computer's own files. */
 export function toolList(editor: Editor, remote = false) {
-  return [...OWN.filter(t => !remote || t.name !== 'add_files'), ...(hasEditor(editor) ? [...EDITOR, ...(editor.preview ? [MEDIA_TOOL] : []), ...(editor.invoke ? [CALL_TOOL] : [])] : []), ...editor.tools()].map(t => ({
+  return [...OWN.filter(t => !remote || t.name !== 'add_files'), ...guideTool(editor), ...(hasEditor(editor) ? [...EDITOR, ...(editor.preview ? [MEDIA_TOOL] : []), ...(editor.invoke ? [CALL_TOOL] : [])] : []), ...editor.tools()].map(t => ({
     name: t.name, description: t.description,
-    inputSchema: { ...t.parameters, type: 'object', properties: { ...(t.name === 'projects' ? {} : { project: PROJECT }), ...t.parameters.properties } },
+    inputSchema: { ...t.parameters, type: 'object', properties: { ...(t.name === 'projects' || t.name === 'read_guide' ? {} : { project: PROJECT }), ...t.parameters.properties } },
     ...(t._meta ? { _meta: t._meta } : {}),
   }))
 }
@@ -186,6 +209,13 @@ export async function callTool(editor: Editor, name: string, input: Any | undefi
     const open = editor.projects()
     if (name === 'projects') {
       return text(open.length ? open.map((p, i) => `${basename(p.dir)}: "${p.title}" in ${p.dir}${i === open.length - 1 ? ' (used when no project is given)' : ''}`).join('\n') : 'No project is open in AgentShot.')
+    }
+    // a guide is about no project: read without one
+    if (name === 'read_guide' && editor.guide) {
+      if (typeof args.name !== 'string') throw new Error('Name the guide (read_guide’s description lists them).')
+      const text = editor.guide(args.name, typeof args.file === 'string' && args.file ? args.file : undefined)
+      if (!args.file) readState(editor).read.add(args.name)
+      return { content: [{ type: 'text', text }] }
     }
     const p = pickProject(open, typeof project === 'string' && project ? project : undefined)
     // the page looking again every few seconds, or the person editing in it, isn't an agent at work
@@ -234,7 +264,14 @@ export async function callTool(editor: Editor, name: string, input: Any | undefi
       } finally { await handle.close() }
     }
     if (!editor.tools().some(t => t.name === name)) throw new Error(`AgentShot has no tool called ${name}.`)
-    return await editor.call(p.dir, name, args, signal)
+    const result = await editor.call(p.dir, name, args, signal)
+    // the first clip made without the motion design guide: say so, once (titles that render badly come from not knowing it)
+    const st = readState(editor)
+    if (name === 'create_clip' && !st.read.has('motion-design') && !st.told.has('motion-design') && editor.guides?.().some(g => g.id === 'motion-design')) {
+      st.told.add('motion-design')
+      return { ...result, content: [...result.content, { type: 'text', text: 'Before the next clip: read_guide motion-design. It is how AgentShot makes titles, lower thirds and captions that look right and render frame-exact.' }] }
+    }
+    return result
   } catch (e) {
     return text(signal.aborted ? 'Cancelled.' : (e as Error).message || 'That didn’t work.', true)
   }

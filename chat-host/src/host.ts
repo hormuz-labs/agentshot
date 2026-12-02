@@ -21,6 +21,7 @@ const INSTRUCTIONS =
   '- projects lists them, newest first. Every other tool takes "project" (a name from that list); without it, the newest is used.\n' +
   '- When the user wants to see, play or review a film, or edit it by hand, call open_editor: it shows AgentShot\'s editor in the chat.\n' +
   '- Start with project_state. Know the footage before deciding: transcript, analyze_video, speakers, look.\n' +
+  '- How AgentShot does each kind of work well (Reels and Shorts, talking heads, promos, titles, music, cleanup…) is in its guides: read the one that fits with read_guide before that kind of work (its description lists them).\n' +
   '- Plain cuts, trims, reordering and volume: edit_timeline. Anything else: ffmpeg, then propose_version; the user keeps it or sends it back in the editor.\n' +
   '- A video the user gives as a link (or a file the chat gives a link to): add_video brings it in, as a new project or into one.'
 
@@ -135,6 +136,10 @@ export function chatHost(o: Options) {
     const text = (t: string, isError = false) => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) })
     try {
       const { project, ...args } = input || {}
+      // a guide is about no project (there may be none yet): read on the worker as it is
+      if (name === 'read_guide') {
+        return await onWorker(person, token, w => rpc(w, 'outside:guide', typeof args.file === 'string' && args.file ? [String(args.name), args.file] : [String(args.name)])) as Any
+      }
       let recent = await recentOf(person, token, name === 'projects')
       // named, and not in the list kept: made since (an upload, maybe through the other copy of this server)
       if (typeof project === 'string' && project && !named(recent, project)) recent = await recentOf(person, token, true)

@@ -22,6 +22,10 @@ needed: there is no code or password to pass on.
    the files. Before deciding anything about footage, read it: `transcript` (words with times), `analyze_video`
    (shots, shake, exposure, loudness, silence), `speakers`, `find_subjects`, `look` (frames at chosen times),
    `search_footage` (a moment by what's shown or said).
+   **Then read the guide for the work.** AgentShot's guides are how its own editing agent does each kind of work well:
+   Reels and Shorts, talking heads, promos and montages, titles and captions, music, voiceover, cleanup, tutorials,
+   and the user's own house style if they wrote one. `read_guide`'s description lists them; read the one that fits
+   (and any file it names) before you start, and `motion-design` before any title, lower third or caption.
 3. **Edit.**
    - Plain cuts, trims, reordering and volume: `edit_timeline`. It changes the edit at once, without rendering, and
      the user can undo it. Cut speech on the transcript's word times.

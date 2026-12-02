@@ -61,6 +61,8 @@ export const mobileSchemas = {
   // the MCP tools (src/main/mcp.ts), for AgentShot in Claude or ChatGPT (chat-host): what they are, and one call on a
   // project; each tool checks its own arguments
   'outside:tools': z.tuple([]),
+  // AgentShot's guides (its skills), about no project: a guide, and maybe a file it names
+  'outside:guide': z.tuple([z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/)]).or(z.tuple([z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/), z.string().min(1).max(200)])),
   'outside:call': z.tuple([dir, z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), z.record(z.string(), z.unknown())]),
 } satisfies Record<string, z.ZodType>
 export function mobileArgs(method: string, args: unknown): unknown[] {
