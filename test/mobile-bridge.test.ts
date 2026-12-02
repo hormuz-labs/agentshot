@@ -20,7 +20,8 @@ async function fixture() {
   await writeFile(join(dir, 'film.mp4'), '0123456789')
   const invoke = vi.fn(async (method: string, args: unknown[]) => ({ method, args }))
   const importFile = vi.fn(async (file: string) => ({ name: basename(file), content: await readFile(file, 'utf8') }))
-  const bridge = new MobileBridge({ invoke, projects: () => [{ dir }], importFile, galleryFile: () => new Response('gallery') }); bridges.push(bridge)
+  const light = vi.fn(async (d: string, rel: string) => { const f = join(d, `${rel}.light.mp4`); await writeFile(f, 'light'); return f })
+  const bridge = new MobileBridge({ invoke, projects: () => [{ dir }], importFile, galleryFile: () => new Response('gallery'), light }); bridges.push(bridge)
   const status = await bridge.start()
   const base = status.addresses[0] || ''
   expect(base).toMatch(/^https:/)
@@ -34,10 +35,21 @@ async function fixture() {
   const pair = await call('/pair', { body: { code: status.code, name: 'Test phone' } })
   expect(pair.status).toBe(200)
   const token = JSON.parse(pair.body).token as string
-  return { dir, bridge, status, call, token, invoke, importFile, port }
+  return { dir, bridge, status, call, token, invoke, importFile, port, light }
 }
 
 describe('mobile TLS bridge', () => {
+  it('serves a video’s light copy when asked (a chat playing it far away), the file itself otherwise', async () => {
+    const f = await fixture()
+    await writeFile(join(f.dir, 'still.jpg'), 'jpeg')
+    const q = (file: string, light?: boolean) => `/media?${new URLSearchParams({ project: f.dir, file, ...(light ? { light: '1' } : {}) })}`
+    expect((await f.call(q('film.mp4'), { token: f.token })).body).toBe('0123456789')
+    expect((await f.call(q('film.mp4', true), { token: f.token })).body).toBe('light')
+    expect(f.light).toHaveBeenCalledWith(f.dir, 'film.mp4')
+    expect((await f.call(q('still.jpg', true), { token: f.token })).body).toBe('jpeg')
+    expect(f.light).toHaveBeenCalledTimes(1)
+  })
+
   it('caps verified blocks and detects writes during a block read', async () => {
     const f = await fixture(), file = join(f.dir, 'film.mp4')
     await writeFile(file, Buffer.alloc(MAX_MEDIA_BLOCK + 1, 65))

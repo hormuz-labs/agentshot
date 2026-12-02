@@ -5,6 +5,7 @@
 // It is off until switched on (Settings → Keys). It listens on this computer only (127.0.0.1) and every request must
 // carry the token AgentShot made. A web page can't use it: a request that names an Origin, or asks for another Host
 // (DNS rebinding), is refused before the token is looked at.
+import { isVideo } from './chat-previews'
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -253,6 +254,14 @@ export async function callTool(editor: Editor, name: string, input: Any | undefi
     if ((name === 'open_editor' || name === 'editor_view') && hasEditor(editor)) {
       const now = editor.snapshot!(p.dir)
       if (!now || !media) throw new Error('AgentShot can’t show this project here.')
+      // from a chat on the web (a cloud worker): the page plays light copies of the videos; opening it starts making
+      // them, so playing needn't wait
+      if (remote && name === 'open_editor' && editor.preview) {
+        const pr = now.project, current = pr.versions.find(v => v.id === pr.current)?.path
+        for (const rel of new Set([...Object.keys(pr.media), ...(current ? [current] : [])])) {
+          if (isVideo(rel)) void editor.preview(p.dir, rel, AbortSignal.timeout(10 * 60_000)).catch(() => {})
+        }
+      }
       const view = editorView(now.project, { base: media(p.dir), folder: basename(p.dir), edited: now.edited })
       const pr = now.project, waiting = pr.proposal && pr.versions.find(v => v.id === pr.proposal)
       const said = `The editor is open on "${pr.title}" (${pr.timeline?.items.length ?? 0} pieces${now.edited ? ', edited since the last version' : ''}).` +

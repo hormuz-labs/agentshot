@@ -137,9 +137,9 @@ export async function rpc(w: Worker, method: string, args: unknown[], timeoutMs 
   return text ? JSON.parse(text) : null
 }
 
-/** A file of one of the person's projects, in ranges (the worker's /media). */
-export function media(w: Worker, dir: string, rel: string, headers: Record<string, string>, method = 'GET') {
-  return open(w, `/media?${new URLSearchParams({ project: dir, file: rel })}`, { method, headers, timeoutMs: 120_000 })
+/** A file of one of the person's projects, in ranges (the worker's /media); [light]: a video's light copy, to play. */
+export function media(w: Worker, dir: string, rel: string, headers: Record<string, string>, method = 'GET', light = false) {
+  return open(w, `/media?${new URLSearchParams({ project: dir, file: rel, ...(light ? { light: '1' } : {}) })}`, { method, headers, timeoutMs: 120_000 })
 }
 
 /** A file into the person's space: a new project, or into [dir]. Resolves to what the worker made of it. */

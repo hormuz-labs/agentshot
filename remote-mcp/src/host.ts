@@ -268,7 +268,9 @@ export function remoteMcp(o: Options) {
     if (link.key) o.people.know(link.sub, link.key)
     try {
       const up = await onWorker({ sub: link.sub }, undefined, async w => {
-        const r = await media(w, link.dir, rel, headers, req.method)
+        // the page plays them: a video's light copy, as the file itself comes from the worker at about its own rate
+        // and would stutter (a download is the file itself, through editor_call)
+        const r = await media(w, link.dir, rel, headers, req.method, true)
         if (r.statusCode === 401 || r.statusCode === 503) { r.resume(); throw new WorkerError(r.statusCode, r.statusCode === 401 ? 'lease moved' : 'opening the space') }
         return r
       })

@@ -11,6 +11,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { generate } from 'selfsigned'
 import { artifactPath } from './artifacts'
+import { isVideo } from './chat-previews'
 import { mobileArgs, mobileSchemas, projectArgument } from './mobile-contract'
 import { emptyAgentState, reduce, type AgentState } from '../shared/agui-state'
 import { SpaceError } from './user-space'
@@ -24,6 +25,8 @@ type Options = {
   stateFile?: string
   projectsRoot?: () => string
   onProjectSynced?: (dir: string) => Promise<void> | void
+  /** A video's light copy, to play in a chat's editor (chat-previews.ts): /media?light=1. */
+  light?: (dir: string, rel: string) => Promise<string>
   /** This computer's Headscale mesh IP, when the userspace mesh node is up. */
   meshIp?: () => string | undefined
   /** A cloud worker (pool): leased to one person at a time, each seeing only the projects they made here. */
@@ -574,7 +577,10 @@ export class MobileBridge {
     }
     if (url.pathname === '/media' && (req.method === 'GET' || req.method === 'HEAD')) {
       const dir = this.authorizeProject(url.searchParams.get('project'), device.lessee)
-      await serveMobileMedia(req, res, await artifactPath(dir, url.searchParams.get('file') || '')); return
+      const rel = url.searchParams.get('file') || '', file = await artifactPath(dir, rel)
+      // to play in a chat's editor, far away: a video's light copy (the file itself for a picture or a sound)
+      const light = url.searchParams.get('light') === '1' && this.options.light && isVideo(rel) ? await this.options.light(dir, rel) : undefined
+      await serveMobileMedia(req, res, light ?? file); return
     }
     if (url.pathname === '/project/manifest' && req.method === 'GET') {
       const dir = this.authorizeProject(url.searchParams.get('project'), device.lessee)

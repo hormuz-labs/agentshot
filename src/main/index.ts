@@ -174,8 +174,15 @@ const ipcMain = {
   },
   on: electronIpcMain.on.bind(electronIpcMain),
 }
+// light copies of videos for AgentShot's editor in a chat (chat-previews.ts): when the chat won't load video from this
+// computer, and always from a cloud worker, whose files reach the chat a long way round
+let chatCopies: ChatPreviews | undefined
+const chatPreviews = () => chatCopies ??= new ChatPreviews(join(app.getPath('userData'), 'chat-previews'), (args, signal) => new Promise<void>((ok, fail) =>
+  execFile(FFMPEG, args, { maxBuffer: 1 << 24, signal, windowsHide: true }, (err, _o, stderr) => (err ? fail(new Error(String(stderr).slice(-1500) || err.message)) : ok()))))
+
 const mobile = new MobileBridge(
   {
+    light: (dir, rel) => chatPreviews().get(dir, rel, AbortSignal.timeout(10 * 60_000)),
     stateFile: join(identityDir(), 'mobile-bridge.json'),
     projectsRoot: () => Projects.projectsRoot(),
     pool: !!process.env.MANUL_POOL_SECRET,
@@ -1212,9 +1219,6 @@ function wire() {
   const claudeChanged = async (status: ReturnType<ClaudeCodeConnection['status']>) => { const s = await status; send('agent:ready'); return s }
   // Editing from an agent outside AgentShot (Claude Code, Codex…): an MCP server on this computer only, off until
   // switched on. Its token goes to the clipboard or to Claude Code, never to the window.
-  // light copies for the editor page when the chat won't load video from this computer
-  const chatPreviews = new ChatPreviews(join(app.getPath('userData'), 'chat-previews'), (args, signal) => new Promise<void>((ok, fail) =>
-    execFile(FFMPEG, args, { maxBuffer: 1 << 24, signal, windowsHide: true }, (err, _o, stderr) => (err ? fail(new Error(String(stderr).slice(-1500) || err.message)) : ok()))))
   const outsideEditor: Editor = {
     tools: () => agent?.outside.tools() || [],
     call: (dir, name, args, signal) => { if (!agent) throw new Error('AgentShot is still starting. Try again in a moment.'); return agent.outside.call(dir, name, args, signal) },
@@ -1230,7 +1234,7 @@ function wire() {
     // the editor page inside Claude or ChatGPT (src/mcp-app, built beside this file by electron.vite.config.ts)
     snapshot: dir => { const p = open.get(dir); return p && { project: p, edited: editedOf(p) } },
     page: () => readFileSync(join(import.meta.dirname, 'mcp-app', 'editor.html'), 'utf8'),
-    preview: (dir, rel, signal) => chatPreviews.get(dir, rel, signal),
+    preview: (dir, rel, signal) => chatPreviews().get(dir, rel, signal),
     // the editor page's project menu: the recent projects, and opening one to switch to it
     // (never on a cloud worker: its recent projects are everyone's who leased it; remote-mcp lists a person's own)
     ...(WORKER_MODE ? {} : { recent: () => Projects.recent() }),

@@ -17,7 +17,7 @@ import { APP_MIME, EDITOR_URI } from '../src/shared/editor-view'
 const cleanups: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c() })
 
-async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?: boolean; onLease?(n: number): void } = {}) {
+async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?: boolean; onLease?(n: number): void; light?(dir: string, rel: string): Promise<string> } = {}) {
   const leases: unknown[] = []
   const root = await mkdtemp(join(tmpdir(), 'remote-mcp-')); cleanups.push(() => rm(root, { recursive: true, force: true }))
   const projects = await Promise.all(Array.from({ length: o.projects ?? 2 }, async (_, i) => {
@@ -56,7 +56,7 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?
   })
   // a stateless worker, as the cloud ones are: it serves Maya once her space is open on it (it restarts into it)
   const space = { open: o.opening ? undefined as string | undefined : 'user_maya' }
-  const bridge: MobileBridge = new MobileBridge({ invoke, projects: () => projects, importFile, galleryFile: () => new Response(''), stateFile: join(root, 'bridge.json'), pool: true, session: () => space.open, projectsRoot: () => root })
+  const bridge: MobileBridge = new MobileBridge({ invoke, projects: () => projects, importFile, galleryFile: () => new Response(''), stateFile: join(root, 'bridge.json'), pool: true, ...(o.light ? { light: o.light } : {}), session: () => space.open, projectsRoot: () => root })
   cleanups.push(() => bridge.stop())
   const status = await bridge.start()
   const creds = bridge.workerCredentials() as { secret: string; fingerprint: string }
@@ -405,5 +405,19 @@ describe('switching in the editor, from the web', () => {
     invoke.mockClear()
     await c.callTool({ name: 'editor_view', arguments: { project: 'film-2', open: true } }) // already the newest: nothing to open
     expect(invoke.mock.calls.some(([m]) => m === 'project:open')).toBe(false)
+  })
+})
+
+describe('playing in the chat', () => {
+  it('plays a video’s light copy from the worker (the file itself comes at about its own rate, and stutters); a picture as it is', async () => {
+    const light = vi.fn(async (dir: string, rel: string) => { const f = join(dir, `${rel}.light.mp4`); await writeFile(f, 'small'); return f })
+    const { chat } = await setup({ light })
+    const media = ((await (await chat()).callTool({ name: 'open_editor', arguments: {} })) as { structuredContent: { media: string } }).structuredContent.media
+    expect(await get(`${media}media/talk.mp4`)).toMatchObject({ status: 200, body: 'small' })
+    expect(await get(`${media}media/talk.mp4`, { range: 'bytes=1-2' })).toMatchObject({ status: 206, body: 'ma' })
+    expect(light).toHaveBeenCalledWith(expect.stringContaining('film-'), 'media/talk.mp4')
+    light.mockClear()
+    expect((await get(`${media}thumb.jpg`)).status).not.toBe(404)
+    expect(light).not.toHaveBeenCalled()
   })
 })

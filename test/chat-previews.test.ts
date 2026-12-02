@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { ChatPreviews } from '../src/main/chat-previews'
+import { ChatPreviews, SCALE, isVideo } from '../src/main/chat-previews'
+import { execFileSync } from 'node:child_process'
+import { FFMPEG, FFPROBE } from '../src/main/media'
 
 const dirs: string[] = []
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }) })
@@ -51,5 +53,29 @@ describe('light copies for the chat', () => {
     run.mockRejectedValueOnce(new Error('ffmpeg broke'))
     await expect(previews.get(project, 'talk.mov', never)).rejects.toThrow('ffmpeg broke')
     await expect(previews.get(project, 'talk.mov', never)).resolves.toBeTruthy()
+  })
+})
+
+describe('a light copy, for real', () => {
+  it('keeps a tall phone video under the rate a cloud worker’s files reach a chat at: 960 on the long side, about 1.5 Mbit/s at most', async () => {
+    const ffmpeg = FFMPEG, ffprobe = FFPROBE
+    const project = folder(), cache = folder()
+    // a busy 1080×1920 phone video at about 6 Mbit/s: what stuttered
+    execFileSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1920:r=30:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-b:v', '6M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', join(project, 'reel.mp4')])
+    const previews = new ChatPreviews(cache, async (args, signal) => { execFileSync(ffmpeg, args, { signal }) })
+    const out = await previews.get(project, 'reel.mp4', never)
+    const [w, h] = execFileSync(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', out]).toString().trim().split(',').map(Number)
+    expect(Math.max(w, h)).toBe(960)
+    expect(w / h).toBeCloseTo(1080 / 1920, 2)
+    const rate = Number(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format=bit_rate', '-of', 'csv=p=0', out]).toString())
+    expect(rate).toBeLessThan(1_800_000)
+  }, 60_000)
+
+  it('leaves a small or wide one as wide as it is, at most 960', () => {
+    expect(SCALE).toContain("min(960,iw)")
+    expect(SCALE).toContain("min(960,ih)")
+    expect(isVideo('media/a.MOV')).toBe(true)
+    expect(isVideo('thumb.jpg')).toBe(false)
+    expect(isVideo('media/song.mp3')).toBe(false)
   })
 })

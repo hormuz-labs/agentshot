@@ -596,3 +596,17 @@ describe('switching in the editor counts as opening the project', () => {
     expect(openProject).toHaveBeenCalledWith('/films/b')
   })
 })
+
+describe('the editor from a chat on the web', () => {
+  it('starts making the videos’ light copies as it opens, so playing needn’t wait; not for a chat on this computer', async () => {
+    const project = { id: 'p', title: 'Reel', dir: '/films/reel', notes: [], current: 'v2', versions: [{ id: 'v1', path: 'media/a.mp4', title: 'Original', createdAt: 1, by: 'import' as const }, { id: 'v2', path: 'renders/cut.mp4', title: 'Cut', createdAt: 2, by: 'agent' as const }], media: { 'media/a.mp4': {}, 'media/song.mp3': {} }, timeline: { width: 640, height: 360, fps: 30, items: [] } }
+    const preview = vi.fn(async () => '/cache/x.mp4')
+    const e = editor({ projects: () => [{ dir: project.dir, title: 'Reel' }], snapshot: () => ({ project: project as never, edited: false }), page: () => '', preview })
+    await callTool(e, 'open_editor', {}, never, 'x', () => 'm/', true)
+    expect(preview.mock.calls.map(c => (c as unknown[])[1]).sort()).toEqual(['media/a.mp4', 'renders/cut.mp4'])
+    preview.mockClear()
+    await callTool(e, 'open_editor', {}, never, 'x', () => 'm/')
+    await callTool(e, 'editor_view', {}, never, 'x', () => 'm/', true)
+    expect(preview).not.toHaveBeenCalled()
+  })
+})
