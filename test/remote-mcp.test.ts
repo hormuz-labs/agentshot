@@ -1,4 +1,4 @@
-// AgentShot for Claude and ChatGPT on the web (chat-host): an MCP client as the chat is, Clerk and the account service
+// AgentShot for Claude and ChatGPT on the web (remote-mcp): an MCP client as the chat is, Clerk and the account service
 // as they answer, and a real bridge in cloud-worker mode leased to the person (its tools stand in for AgentShot's).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createServer, request, type Server as HttpServer } from 'node:http'
@@ -10,8 +10,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { MobileBridge } from '../src/main/mobile-bridge'
 import { signWorkerToken } from '../account/src/index'
-import { People } from '../chat-host/src/people'
-import { chatHost } from '../chat-host/src/host'
+import { People } from '../remote-mcp/src/people'
+import { remoteMcp } from '../remote-mcp/src/host'
 import { APP_MIME, EDITOR_URI } from '../src/shared/editor-view'
 
 const cleanups: (() => Promise<unknown>)[] = []
@@ -19,7 +19,7 @@ afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c() 
 
 async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?: boolean; onLease?(n: number): void } = {}) {
   const leases: unknown[] = []
-  const root = await mkdtemp(join(tmpdir(), 'chat-host-')); cleanups.push(() => rm(root, { recursive: true, force: true }))
+  const root = await mkdtemp(join(tmpdir(), 'remote-mcp-')); cleanups.push(() => rm(root, { recursive: true, force: true }))
   const projects = await Promise.all(Array.from({ length: o.projects ?? 2 }, async (_, i) => {
     const dir = join(root, `film-${i + 1}`)
     await mkdir(join(dir, 'media'), { recursive: true })
@@ -77,13 +77,13 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?
     return new Response('', { status: 404 })
   })
   const people = new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch })
-  const server: HttpServer = createServer(chatHost({ publicUrl: 'http://127.0.0.1:0', clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html><title>editor</title>' }))
+  const server: HttpServer = createServer(remoteMcp({ publicUrl: 'http://127.0.0.1:0', clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html><title>editor</title>' }))
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
   cleanups.push(() => new Promise(ok => server.close(ok)))
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
   // the public address is where the server is: build it again knowing its port
   server.removeAllListeners('request')
-  server.on('request', chatHost({ publicUrl: base, clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html><title>editor</title>', retry: { totalMs: 5000, stepMs: 100 } }))
+  server.on('request', remoteMcp({ publicUrl: base, clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html><title>editor</title>', retry: { totalMs: 5000, stepMs: 100 } }))
   const chat = async (token = 'maya-token') => {
     const client = new Client({ name: 'claude.ai', version: '1' })
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }))
@@ -92,7 +92,7 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?
   }
   /** Another copy of the server (as Kubernetes runs two), which has seen nobody sign in: same secret, nothing shared. */
   const anotherCopy = async () => {
-    const copy = createServer(chatHost({ publicUrl: base, clerk: 'https://clerk.test', people: new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch }), secret: 'link-secret', page: () => '' }))
+    const copy = createServer(remoteMcp({ publicUrl: base, clerk: 'https://clerk.test', people: new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch }), secret: 'link-secret', page: () => '' }))
     await new Promise<void>(ok => copy.listen(0, '127.0.0.1', ok))
     cleanups.push(() => new Promise(ok => copy.close(ok)))
     return `http://127.0.0.1:${(copy.address() as { port: number }).port}`
@@ -340,7 +340,7 @@ describe('the tools, at once', () => {
     const shipped = [{ name: 'projects', inputSchema: { type: 'object' } }, { name: 'add_files', inputSchema: { type: 'object' } }, { name: 'read_guide', inputSchema: { type: 'object' } }]
     const f = vi.fn(async (url: string | URL | Request) => String(url).endsWith('/oauth/userinfo') ? Response.json({ sub: 'user_maya' }) : new Response('down', { status: 503 }))
     const people = new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch })
-    const server = createServer(chatHost({ publicUrl: 'http://127.0.0.1', clerk: 'https://clerk.test', people, secret: 's', page: () => '', tools: shipped }))
+    const server = createServer(remoteMcp({ publicUrl: 'http://127.0.0.1', clerk: 'https://clerk.test', people, secret: 's', page: () => '', tools: shipped }))
     await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
     cleanups.push(() => new Promise(ok => server.close(ok)))
     const client = new Client({ name: 'claude.ai', version: '1' })

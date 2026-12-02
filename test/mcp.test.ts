@@ -561,7 +561,7 @@ describe('the editor’s projects (switching, and a new one)', () => {
 })
 
 describe('the editor’s projects where there is no list (a cloud worker), and pictures from elsewhere', () => {
-  it('lists nothing on a cloud worker (its recent projects are everyone’s who leased it; chat-host lists a person’s own)', async () => {
+  it('lists nothing on a cloud worker (its recent projects are everyone’s who leased it; remote-mcp lists a person’s own)', async () => {
     const e = editor({ snapshot: () => undefined, page: () => '' }) // no recent(): as on a worker
     const r = await callTool(e, 'editor_projects', {}, never, 'x', () => 'm/')
     expect(r.structuredContent).toEqual({ projects: [], newProject: false })

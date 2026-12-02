@@ -1229,7 +1229,7 @@ function wire() {
     page: () => readFileSync(join(import.meta.dirname, 'mcp-app', 'editor.html'), 'utf8'),
     preview: (dir, rel, signal) => chatPreviews.get(dir, rel, signal),
     // the editor page's project menu: the recent projects, and opening one to switch to it
-    // (never on a cloud worker: its recent projects are everyone's who leased it; chat-host lists a person's own)
+    // (never on a cloud worker: its recent projects are everyone's who leased it; remote-mcp lists a person's own)
     ...(WORKER_MODE ? {} : { recent: () => Projects.recent() }),
     openProject: async dir => { await handlers.get('project:open')!(undefined as unknown as Electron.IpcMainInvokeEvent, dir) },
     // AgentShot's guides (its skills switched on, the person's own too), for agents outside the app
@@ -1244,7 +1244,7 @@ function wire() {
   }
   outside = new OutsideAccess(join(app.getPath('userData'), 'outside.json'), outsideEditor)
   if (!WORKER_MODE) void outside.start()
-  // The same tools for AgentShot in Claude or ChatGPT (chat-host), through the bridge: on a cloud worker that's the
+  // The same tools for AgentShot in Claude or ChatGPT (remote-mcp), through the bridge: on a cloud worker that's the
   // lessee's own projects (the bridge checks the folder). The page's files come from the hosted server, which puts its
   // own address where WORKER_MEDIA stands. Whoever calls isn't at this computer: no add_files (any path on it), no
   // file manager or save dialog.

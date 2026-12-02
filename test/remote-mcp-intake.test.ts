@@ -1,4 +1,4 @@
-// add_video: a video from a link into the person's space (chat-host/src/intake.ts). Only https, only public addresses
+// add_video: a video from a link into the person's space (remote-mcp/src/intake.ts). Only https, only public addresses
 // (never the cluster's own services), at most a few redirects, a size given and within the worker's limit.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createServer, type Server } from 'node:https'
@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { isPublicAddress, fetchFile, nameOf } from '../chat-host/src/intake'
+import { isPublicAddress, fetchFile, nameOf } from '../remote-mcp/src/intake'
 
 describe('which addresses may be fetched', () => {
   it('only public ones: never this machine, the private networks, the mesh or link-local', () => {

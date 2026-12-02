@@ -1,4 +1,4 @@
-// The hosted server (chat-host) reaching a person's cloud worker: a real bridge in cloud-worker mode, leased to them.
+// The hosted server (remote-mcp) reaching a person's cloud worker: a real bridge in cloud-worker mode, leased to them.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { MobileBridge } from '../src/main/mobile-bridge'
 import { signWorkerToken } from '../account/src/index'
-import { addressOrder, media, open, rememberAnswered, rpc, upload, WorkerError, type Worker } from '../chat-host/src/worker'
+import { addressOrder, media, open, rememberAnswered, rpc, upload, WorkerError, type Worker } from '../remote-mcp/src/worker'
 import { createServer as createTcp } from 'node:net'
 import { createServer as createTls, type Server as TlsServer } from 'node:tls'
 import { X509Certificate } from 'node:crypto'
@@ -18,7 +18,7 @@ const folders: string[] = []
 afterEach(async () => { await Promise.all(bridges.splice(0).map(b => b.stop())); await Promise.all(folders.splice(0).map(d => rm(d, { recursive: true, force: true }))) })
 
 async function leasedWorker() {
-  const root = await mkdtemp(join(tmpdir(), 'chat-host-worker-')); folders.push(root)
+  const root = await mkdtemp(join(tmpdir(), 'remote-mcp-worker-')); folders.push(root)
   const projects: { dir: string }[] = []
   const invoke = vi.fn(async (method: string, args: unknown[]) => {
     if (method === 'project:recent') return projects

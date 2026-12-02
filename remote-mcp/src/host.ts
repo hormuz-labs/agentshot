@@ -42,7 +42,7 @@ type Options = {
   linkMs?: number
   /** how long to wait for a worker restarting into the person's space, and how often to ask again */
   retry?: { totalMs: number; stepMs: number }
-  /** The tools a cloud worker lists, as this server ships them (chat-host/tools.json, made from the app's code): a chat
+  /** The tools a cloud worker lists, as this server ships them (remote-mcp/tools.json, made from the app's code): a chat
    *  gets them at once, with no worker leased yet. Without it, each person's worker is asked. */
   tools?: Tool[]
   /** brings a video in from a link (add_video): see intake.ts */
@@ -67,7 +67,7 @@ const MAX_UPLOAD = 4 * 1024 ** 3
 /** A name the worker takes (the bridge's rule). */
 const fileName = (name: unknown) => typeof name === 'string' && /^[^/\\\x00-\x1f]{1,180}$/.test(name) && !name.startsWith('.') && !name.includes(':')
 
-export function chatHost(o: Options) {
+export function remoteMcp(o: Options) {
   const base = o.publicUrl.replace(/\/+$/, '')
   const resource = `${base}/mcp`
   const metadata = `${base}/.well-known/oauth-protected-resource/mcp`

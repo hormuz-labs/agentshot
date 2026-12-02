@@ -56,7 +56,7 @@ export type Editor = {
   invoke?(method: string, args: unknown[]): Promise<unknown>
 }
 
-/** Where the editor page's files are, as a cloud worker says it: the hosted server (chat-host) puts its own address there. */
+/** Where the editor page's files are, as a cloud worker says it: the hosted server (remote-mcp) puts its own address there. */
 export const WORKER_MEDIA = 'agentshot-worker-media:/'
 
 /** The name the server goes by in an agent's list of MCP servers. */

@@ -1,24 +1,24 @@
-# AgentShot in Claude and ChatGPT on the web (chat-host/README.md), next to the account service. Its code and the editor
-# page come from ConfigMaps (gateway/k8s/deploy-chat-host.sh). A Tailscale sidecar puts the pod on the mesh (Headscale),
+# AgentShot in Claude and ChatGPT on the web (remote-mcp/README.md), next to the account service. Its code and the editor
+# page come from ConfigMaps (gateway/k8s/deploy-remote-mcp.sh). A Tailscale sidecar puts the pod on the mesh (Headscale),
 # where the cloud workers are.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: chat-host
+  name: remote-mcp
   namespace: manul
 spec:
   # Any copy answers any request: a video or upload link carries what's needed to lease the person's worker (sealed
   # with LINK_SECRET, the same in every copy), so nothing depends on which copy made the link, or on it still running.
   replicas: 2
   selector:
-    matchLabels: { app: chat-host }
+    matchLabels: { app: remote-mcp }
   template:
     metadata:
-      labels: { app: chat-host }
+      labels: { app: remote-mcp }
     spec:
       nodeSelector: { pool: system }
       containers:
-        - name: chat-host
+        - name: remote-mcp
           image: node:24.11.1-alpine
           command: [node, /app/server.mjs]
           securityContext: { runAsNonRoot: true, runAsUser: 1000 }
@@ -55,9 +55,9 @@ spec:
             requests: { cpu: 10m, memory: 48Mi }
       volumes:
         - name: code
-          configMap: { name: chat-host-code }
+          configMap: { name: remote-mcp-code }
         - name: page
-          configMap: { name: chat-host-page }
+          configMap: { name: remote-mcp-page }
         - name: tun
           hostPath: { path: /dev/net/tun, type: CharDevice }
         - name: mesh-state
@@ -66,26 +66,27 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: chat-host
+  name: remote-mcp
   namespace: manul
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
-    cloud.google.com/backend-config: '{"default": "chat-host"}'
+    cloud.google.com/backend-config: '{"default": "remote-mcp"}'
 spec:
-  selector: { app: chat-host }
+  selector: { app: remote-mcp }
   ports: [{ name: http, port: 8080, targetPort: http }]
 ---
 # the load balancer checks /healthz; an upload or a long tool call may take minutes
 apiVersion: cloud.google.com/v1
 kind: BackendConfig
 metadata:
-  name: chat-host
+  name: remote-mcp
   namespace: manul
 spec:
   healthCheck: { port: 8080, requestPath: /healthz, type: HTTP }
   timeoutSec: 3600
 ---
-# mcp.agentshot.si's certificate, on the shared load balancer (the manul Ingress names it)
+# mcp.agentshot.si's certificate. It and the Ingress below keep their first name, chat-host: renaming either makes a
+# new load balancer, with a new address (mcp.agentshot.si's DNS) and a new certificate (up to an hour).
 apiVersion: networking.gke.io/v1
 kind: ManagedCertificate
 metadata:
@@ -95,7 +96,7 @@ spec:
   domains: [mcp.agentshot.si]
 ---
 # Its own load balancer (not the shared manul Ingress), so it comes and goes on its own. mcp.agentshot.si points at
-# its address (kubectl -n manul get ingress chat-host), DNS only.
+# its address (kubectl -n manul get ingress chat-host), DNS only. It sends everything to the remote-mcp service.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -106,4 +107,4 @@ metadata:
     networking.gke.io/managed-certificates: chat-host
 spec:
   defaultBackend:
-    service: { name: chat-host, port: { number: 8080 } }
+    service: { name: remote-mcp, port: { number: 8080 } }

@@ -292,7 +292,7 @@ it('reads AgentShot’s guides for the hosted server, about no project', () => {
 })
 
 it('runs the MCP tools for the hosted server, on one of the caller’s own projects', () => {
-  // AgentShot in Claude or ChatGPT (chat-host) lists and calls the same tools as the MCP server on a computer
+  // AgentShot in Claude or ChatGPT (remote-mcp) lists and calls the same tools as the MCP server on a computer
   expect(mobileArgs('outside:tools', [])).toEqual([])
   expect(mobileArgs('outside:call', ['/space/p', 'edit_timeline', { edits: [{ op: 'split', at: 2 }] }])).toEqual(['/space/p', 'edit_timeline', { edits: [{ op: 'split', at: 2 }] }])
   expect(projectArgument('outside:call')).toBe(true) // a lessee's own project only, as for every project call

@@ -1,19 +1,19 @@
 // AgentShot for Claude and ChatGPT on the web, as a plain Node server (Node 24 runs the .ts files as they are), in
-// Kubernetes next to the account service; its settings come from the environment (gateway/k8s/chat-host.yaml).
+// Kubernetes next to the account service; its settings come from the environment (gateway/k8s/remote-mcp.yaml).
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
-import { chatHost } from './src/host.ts'
+import { remoteMcp } from './src/host.ts'
 import { People } from './src/people.ts'
 import { addVideo } from './src/intake.ts'
-// the tools a cloud worker lists, made from the app's code (test/chat-host-tools.test.ts keeps it up to date)
+// the tools a cloud worker lists, made from the app's code (test/remote-mcp-tools.test.ts keeps it up to date)
 import tools from './tools.json' with { type: 'json' }
 
-const need = name => { const v = process.env[name]; if (!v) throw new Error(`Set ${name} (see chat-host/README.md).`); return v }
+const need = name => { const v = process.env[name]; if (!v) throw new Error(`Set ${name} (see remote-mcp/README.md).`); return v }
 const clerk = need('CLERK_ISSUER')
 // the editor page, built by scripts/build-mcp-app.mjs (the Dockerfile builds it beside this file)
 const html = readFileSync(process.env.EDITOR_PAGE || new URL('./editor.html', import.meta.url), 'utf8')
 
-const server = createServer(chatHost({
+const server = createServer(remoteMcp({
   publicUrl: need('PUBLIC_URL'),
   clerk,
   people: new People({ clerk, account: need('ACCOUNT_URL') }),
@@ -27,4 +27,4 @@ const server = createServer(chatHost({
 // them open longer than the balancer does.
 server.keepAliveTimeout = 620_000
 server.headersTimeout = 621_000
-server.listen(Number(process.env.PORT || 8080), () => console.log('chat-host listening'))
+server.listen(Number(process.env.PORT || 8080), () => console.log('remote-mcp listening'))

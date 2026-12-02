@@ -58,7 +58,7 @@ export const mobileSchemas = {
   'browser:navigate': z.tuple([z.url().refine(s => /^https?:\/\//.test(s))]),
   'browser:back': z.tuple([]), 'browser:forward': z.tuple([]), 'browser:reload': z.tuple([]), 'browser:new': z.tuple([]),
   'browser:select': z.tuple([z.number().int().positive()]), 'browser:close': z.tuple([z.number().int().positive()]),
-  // the MCP tools (src/main/mcp.ts), for AgentShot in Claude or ChatGPT (chat-host): what they are, and one call on a
+  // the MCP tools (src/main/mcp.ts), for AgentShot in Claude or ChatGPT (remote-mcp): what they are, and one call on a
   // project; each tool checks its own arguments
   'outside:tools': z.tuple([]),
   // AgentShot's guides (its skills), about no project: a guide, and maybe a file it names

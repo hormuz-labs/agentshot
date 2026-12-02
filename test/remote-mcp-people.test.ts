@@ -1,8 +1,8 @@
 // Who is asking (Clerk), their AgentShot key and their cloud worker (the account service), and the video links made
-// for them (chat-host/src/people.ts, links.ts).
+// for them (remote-mcp/src/people.ts, links.ts).
 import { describe, expect, it, vi } from 'vitest'
-import { AccountError, People } from '../chat-host/src/people'
-import { readLink, readUpload, signLink, signUpload } from '../chat-host/src/links'
+import { AccountError, People } from '../remote-mcp/src/people'
+import { readLink, readUpload, signLink, signUpload } from '../remote-mcp/src/links'
 
 const worker = (id: string, ms = 24 * 60 * 60_000) => ({ id, name: id, urls: [`https://${id}.mesh:47821`], fingerprint: 'ab'.repeat(32), token: `lease.${id}`, expiresAt: Date.now() + ms })
 

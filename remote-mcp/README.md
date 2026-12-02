@@ -7,10 +7,10 @@ edits run on **their own cloud worker**. The tools are the same ones AgentShot's
 ([src/mcp-app](../src/mcp-app)) beside the chat.
 
 ```
-Claude / ChatGPT ──MCP over HTTPS, Bearer <Clerk token>──▶ chat-host (mcp.agentshot.si/mcp)
+Claude / ChatGPT ──MCP over HTTPS, Bearer <Clerk token>──▶ remote-mcp (mcp.agentshot.si/mcp)
    │  no token: 401 + where to sign in (/.well-known/oauth-protected-resource) ──▶ Clerk (OAuth, PKCE)
    ▼
-chat-host ──/oauth/userinfo──▶ Clerk                          who is it
+remote-mcp ──/oauth/userinfo──▶ Clerk                          who is it
           ──POST /v1/key (their token)──▶ account service     their AgentShot key (as the desktop app gets it)
           ──POST /v1/workers/lease (their key)──▶ account     their worker: addresses, certificate, lease token
           ──/rpc outside:tools · outside:call──▶ their worker the tools, on their own projects (the bridge checks)
@@ -39,10 +39,13 @@ chat-host ──/oauth/userinfo──▶ Clerk                          who is i
 2. **DNS:** `mcp.agentshot.si` to the cluster's ingress, with TLS, like `account.agentshot.si`.
 3. **Secrets** (`manul-secrets`): `CHAT_LINK_SECRET`, a random string (`openssl rand -base64 48`); it signs video
    links. **Mesh:** a Headscale pre-auth key for the sidecar, `CHAT_MESH_AUTHKEY`
-   (`headscale preauthkeys create --user agentshot --reusable --expiration 8760h`), so chat-host reaches the workers.
-4. **Deploy:** `gateway/k8s/deploy-chat-host.sh` (it bundles the server and the editor page into two ConfigMaps, as
-   the account service ships, and applies [gateway/k8s/chat-host.yaml](../gateway/k8s/chat-host.yaml)). Then route
-   `mcp.agentshot.si` to the `chat-host` service in the ingress, as `account.agentshot.si` is routed.
+   (`headscale preauthkeys create --user agentshot --reusable --expiration 8760h`), so remote-mcp reaches the workers.
+4. **Deploy:** `gateway/k8s/deploy-remote-mcp.sh` (it bundles the server and the editor page into two ConfigMaps, as
+   the account service ships, and applies [gateway/k8s/remote-mcp.yaml](../gateway/k8s/remote-mcp.yaml)). Then route
+   `mcp.agentshot.si` to the `remote-mcp` service in the ingress, as `account.agentshot.si` is routed.
+   The public front door (the Ingress and its certificate) is still named `chat-host`, this folder's first name:
+   renaming it would mean a new load balancer, a new address for `mcp.agentshot.si` and a new certificate. It sends
+   everything to the `remote-mcp` service.
 5. **Try it:** in Claude, Settings → Connectors → Add custom connector → `https://mcp.agentshot.si/mcp`; in ChatGPT,
    Settings → Apps → developer mode → Create → the same address. Sign in, then: "add this video
    <link> to AgentShot and open the editor".
@@ -56,10 +59,10 @@ chat-host ──/oauth/userinfo──▶ Clerk                          who is i
 | `CLERK_ISSUER` | `https://clerk.agentshot.si` |
 | `ACCOUNT_URL` | the account service, inside the cluster: `http://account` |
 | `LINK_SECRET` | signs the editor's video and upload links, and seals the person's AgentShot key inside them (so any copy of the server can serve a link); the same in every copy |
-| `EDITOR_PAGE` | the built editor page (`npm run chat-host:build` makes it beside the bundled server) |
+| `EDITOR_PAGE` | the built editor page (`npm run remote-mcp:build` makes it beside the bundled server) |
 | `PORT` | 8080 |
 
 ## Developing
 
-`npx vitest run test/chat-host*.test.ts` runs it against a real bridge in cloud-worker mode, with Clerk and the
-account service as they answer. To run the server: `npm run chat-host:build`, then `EDITOR_PAGE=out/chat-host/editor.html` `PUBLIC_URL=… CLERK_ISSUER=… ACCOUNT_URL=… LINK_SECRET=… node chat-host/server.mjs`.
+`npx vitest run test/remote-mcp*.test.ts` runs it against a real bridge in cloud-worker mode, with Clerk and the
+account service as they answer. To run the server: `npm run remote-mcp:build`, then `EDITOR_PAGE=out/remote-mcp/editor.html` `PUBLIC_URL=… CLERK_ISSUER=… ACCOUNT_URL=… LINK_SECRET=… node remote-mcp/server.mjs`.
