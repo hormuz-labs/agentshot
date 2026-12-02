@@ -189,6 +189,12 @@ export function remoteMcp(o: Options) {
         return text(`Added to "${basename(made.dir)}"${made.title ? ` (${made.title})` : ''}. Use project "${basename(made.dir)}".`)
       }
       const p = pick(recent, typeof project === 'string' && project ? project : undefined)
+      // the editor switching to a project (its menu, or the model opening it on one): opening it on the worker, so it is
+      // their newest and calls naming none are about it, not the one before (not the page looking again: it names its own)
+      if ((name === 'open_editor' || (name === 'editor_view' && args.open === true)) && typeof project === 'string' && project && recent[0]?.dir !== p.dir) {
+        await onWorker(person, token, w => rpc(w, 'project:open', [p.dir], 60_000))
+        lists.delete(person.sub)
+      }
       // a tool call may run a while (a render); a chat gives up after a few minutes, so this does too
       const result = await onWorker(person, token, w => rpc(w, 'outside:call', [p.dir, name, args], 5 * 60_000)) as Any
       // the page's files: through links signed here for this person and project

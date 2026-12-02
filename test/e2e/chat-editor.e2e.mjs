@@ -79,6 +79,8 @@ addEventListener('message', async e => { if (e.source !== f.contentWindow) retur
   else if (m.method === 'tools/call') { const r = await fetch('/call', { method: 'POST', body: JSON.stringify({ name: m.params.name, args: m.params.arguments }) }).then(r => r.json()); send({ jsonrpc: '2.0', id: m.id, result: r }) }
   else if (m.method === 'ui/request-display-mode') { window.asked = m.params.mode; f.style.height = m.params.mode === 'fullscreen' ? '100vh' : '760px'; send({ jsonrpc: '2.0', id: m.id, result: { mode: m.params.mode } }); send({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: m.params.mode } }) }
   else if (m.method === 'ui/message' || m.method === 'ui/update-model-context') { await fetch('/said', { method: 'POST', body: JSON.stringify(m) }); send({ jsonrpc: '2.0', id: m.id, result: {} }) }
+  // ?cap: sized as Claude.ai sizes a card in the conversation: to what the page asks, at most about 320 px
+  else if (m.method === 'ui/notifications/size-changed') { window.sizes = [...(window.sizes || []), m.params.height]; if (location.search.includes('cap') && !window.asked) f.style.height = Math.min(m.params.height, 320) + 'px' }
   else if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} })
 })
 fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
@@ -286,12 +288,17 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     await chat.evaluate(r => window.openEditor(r), fresh)
     await chat.waitForFunction(() => window.asked === 'fullscreen')
     // where the chat doesn't do that unasked by the user (Claude.ai), or draws the card again later: a card, and a button
-    await chat.goto(`${chatUrl}?fill`)
+    await chat.goto(`${chatUrl}?fill&cap`)
     await chat.waitForFunction(() => window.ready); await chat.evaluate(() => window.ready)
     await chat.evaluate(r => window.openEditor(r), { ...fresh, structuredContent: { ...fresh.structuredContent, openedAt: undefined } })
     const beside = editor().getByRole('button', { name: 'Edit beside the chat' })
     await beside.waitFor()
     assert.equal(await editor().locator('[data-film-tools]').isVisible(), false, 'no timeline in the card')
+    // taller than a strip: the card asks the chat for 480 px, and fits the frame it is given (its bar in sight)
+    await chat.waitForFunction(() => window.sizes?.includes(480))
+    await chat.waitForFunction(() => document.getElementById('f').getBoundingClientRect().height <= 321)
+    await editor().waitForFunction(() => { const c = document.querySelector('[data-compact]'); return !!c && c.getBoundingClientRect().bottom <= window.innerHeight + 1 })
+    assert.ok(await beside.isVisible(), 'the card’s bar, and its button, in sight in a 320 px frame')
     await beside.click()
     await chat.waitForFunction(() => window.asked === 'fullscreen')
     await editor().locator('[data-film-tools]').waitFor({ state: 'visible' })
@@ -318,6 +325,35 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     const folder = second.dir.split(/[\\/]/).pop()
     assert.ok(messages.some(m => m.method === 'ui/update-model-context' && (m.params?.content?.[0]?.text || '').includes(`switched AgentShot's editor to project "${folder}"`)), 'the model heard of the switch')
   }
+
+  // 12. what the user hit: a card switched to another project came back on the old one once the chat drew it again
+  // (it hands the page the result it opened with), and calls naming no project went on using the old one
+  await step('a switch holds: card drawn again, calls naming none', 30_000, async () => {
+    const shot = await client.callTool({ name: 'open_editor', arguments: {} })
+    const first = (await client.callTool({ name: 'editor_projects', arguments: {} })).structuredContent.projects
+    const [newest, older] = first // newest first
+    // a card from the history (opened ten minutes ago), on the newest project
+    const old = { ...shot, structuredContent: { ...shot.structuredContent, openedAt: Date.now() - 10 * 60_000 } }
+    const draw = async () => {
+      await chat.goto(`${chatUrl}?fill`)
+      await chat.waitForFunction(() => window.ready); await chat.evaluate(() => window.ready)
+      await chat.evaluate(r => window.openEditor(r), old)
+    }
+    await draw()
+    await editor().locator('[data-projects-button]', { hasText: newest.title }).waitFor()
+    // switch to the older one
+    await editor().locator('[data-projects-button]').click()
+    await editor().getByRole('dialog', { name: 'Your projects' }).locator(`[data-project="${older.folder}"]`).click()
+    await editor().locator('[data-projects-button]', { hasText: older.title }).waitFor()
+    // the model, naming no project, is now about it
+    const listed = (await client.callTool({ name: 'projects', arguments: {} })).content[0].text
+    assert.match(listed, new RegExp(`${older.folder}:.*\\(used when no project is given\\)`), `the switched-to project is the one used: ${listed}`)
+    // the chat draws the card again with the result it opened with: still the one switched to
+    await draw()
+    await editor().locator('[data-projects-button]', { hasText: older.title }).waitFor()
+    await chat.waitForTimeout(3000) // a few looks again: it stays there
+    assert.equal(await editor().locator('[data-projects-button]').textContent(), older.title, 'stays on the project switched to')
+  })
 
   console.log('\nstep                                 time    limit')
   for (const s of steps) console.log(`${s.name.padEnd(36)} ${(s.ms / 1000).toFixed(1).padStart(5)} s ${(s.limitMs / 1000).toFixed(0).padStart(5)} s`)

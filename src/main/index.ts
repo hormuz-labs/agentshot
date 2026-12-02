@@ -513,7 +513,10 @@ const serveMedia = (req: Request): Response | Promise<Response> => {
 
 // ---------------------------------------------------------------- projects
 async function openProject(dir: string) {
-  const p = open.get(dir) || (await Projects.load(dir))
+  const was = open.get(dir)
+  const p = was || (await Projects.load(dir))
+  // opened again (switched to in the chat's editor, say): it becomes the one opened last, here and in the recent list
+  if (was) { open.delete(dir); Projects.touchRecent(p) }
   open.set(dir, p)
   for (const rel of Object.keys(p.media)) ensureProxy(p, rel) // older projects, or a copy that was deleted
   // files added or removed in Finder (and projects from before the file list) show up in the list and to the agent

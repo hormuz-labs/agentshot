@@ -221,11 +221,15 @@ export async function callTool(editor: Editor, name: string, input: Any | undefi
       })))
       return { content: [{ type: 'text', text: `${projects.length} projects.` }], structuredContent: { projects: projects.map(p => (p.thumb === 'data:image/jpeg;base64,' ? { folder: p.folder, title: p.title, openedAt: p.openedAt } : p)), newProject: false } }
     }
-    // the page switches to a recent project that isn't open: open it first (only one of the recent ones)
-    if ((name === 'editor_view' || name === 'open_editor') && typeof project === 'string' && project && editor.recent && editor.openProject) {
+    // the editor switching to a project (its menu, or the model opening it on one): opening it, so it is the one opened
+    // last and calls naming none are about it, not the one before. Not open yet: one of the recent ones. (The page
+    // looking again every few seconds names its project too, but isn't opening it: two cards would fight.)
+    if ((name === 'open_editor' || (name === 'editor_view' && args.open === true)) && typeof project === 'string' && project && editor.openProject) {
       const same = (a?: string) => !!a && a.toLowerCase() === project.toLowerCase()
-      const wanted = !open.some(p => p.dir === project || same(basename(p.dir)) || same(p.title)) && editor.recent().find(r => r.dir === project || same(basename(r.dir)) || same(r.title))
-      if (wanted) { await editor.openProject(wanted.dir); open = editor.projects() }
+      const isIt = (r: { dir: string; title?: string }) => r.dir === project || same(basename(r.dir)) || same(r.title)
+      const shown = open.filter(isIt)
+      const wanted = shown.length === 1 ? shown[0] : !shown.length ? editor.recent?.().find(isIt) : undefined
+      if (wanted && open[open.length - 1]?.dir !== wanted.dir) { await editor.openProject(wanted.dir); open = editor.projects() }
     }
     if (name === 'projects') {
       return text(open.length ? open.map((p, i) => `${basename(p.dir)}: "${p.title}" in ${p.dir}${i === open.length - 1 ? ' (used when no project is given)' : ''}`).join('\n') : 'No project is open in AgentShot.')

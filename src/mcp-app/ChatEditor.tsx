@@ -17,6 +17,9 @@ import type { Anchor, Project } from '../shared/types'
 import logo from './logo.png'
 import { ProjectsPanel, type ProjectList } from './ProjectsPanel'
 
+/** How tall the card in the conversation asks to be (it fits in less, when that is what the chat gives). */
+export const CARD_HEIGHT = 480
+
 const clean = (e: unknown) => String((e as Error)?.message ?? e)
 
 export type Chat = {
@@ -30,6 +33,8 @@ export type Chat = {
   fullscreen?: { on: boolean; toggle(): void }
   /** How tall the page may be where it sits in the conversation, when the chat says. */
   room?: number
+  /** How tall the chat made the page's frame: the card fits in it, whatever it asked for. */
+  frame?: number
   /** The person's projects, to switch to one; a new one (where the server takes files). */
   projects?(): Promise<ProjectList>
   openProject?(folder: string): Promise<void>
@@ -155,7 +160,13 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
   // In the conversation, where the chat can show the editor beside it: a card (the picture, play, and the way to the
   // editor), as tall as the chat gives it. Beside the chat, or in a chat with no such place: the whole editor.
   const compact = !!fs && !fs.on
-  const height = compact ? Math.min(chat.room ?? 440, 480) : undefined
+  // the card asks for CARD_HEIGHT (main.tsx) and fits in what the chat gives (Claude.ai: about 320): the picture
+  // shrinks, the header and the way to the editor stay in view
+  const height = compact ? Math.max(200, Math.min(CARD_HEIGHT, chat.room ?? CARD_HEIGHT, chat.frame ?? CARD_HEIGHT)) : undefined
+  useEffect(() => {
+    if (compact) document.body.dataset.want = String(CARD_HEIGHT); else delete document.body.dataset.want
+    return () => { delete document.body.dataset.want }
+  }, [compact])
 
   return (
     <div data-compact={compact || undefined} className={cn('flex flex-col bg-panel text-fg', fs?.on ? 'h-screen' : compact ? '' : 'h-[680px]',
@@ -163,22 +174,22 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
       compact && '[&_[data-film-tools]]:hidden [&_[data-contextual-tools]]:hidden')} style={height ? { height } : undefined}>
       <ExportDialog dir={p.dir} open={exporting} onOpenChange={setExporting} />
       <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-3">
-        <img src={logo} alt="" className="size-6 shrink-0 rounded-md" />
-        <span className="text-[11px] font-extrabold tracking-[0.12em] text-amber">AGENTSHOT</span>
+        <img src={logo} alt="AgentShot" title="AgentShot" className="size-6 shrink-0 rounded-md" />
         {chat.projects
           ? <button data-projects-button onClick={() => { stage.current?.video?.pause(); setProjectsOpen(x => !x); setFootage(false) }} aria-label="Your projects" aria-expanded={projectsOpen}
               className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim hover:text-fg" title="Your projects: switch, or start a new one">
               <span className="truncate">{p.title}</span><ChevronDown className="size-3 shrink-0" />
             </button>
           : <span className="min-w-0 max-w-[260px] truncate rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim" title={p.dir}>{p.title}</span>}
-        <select
+        {!compact && <select
           data-tour="versions"
           className="h-[22px] min-w-0 max-w-[240px] cursor-default appearance-none truncate rounded-md bg-hover/80 px-1.5 text-xs text-dim outline-none hover:text-fg"
           value={p.current} onChange={e => { void setCurrent(e.target.value) }} title="Versions"
         >
           {versions.map((v, i) => <option key={v.id} value={v.id}>v{i + 1} · {v.title}</option>)}
-        </select>
+        </select>}
         <span className="flex-1" />
+        {!compact && <>
         <Tip label={<>Undo <Kbd>⌘Z</Kbd></>} side="bottom"><Button size="iconSm" variant="ghost" aria-label="Undo" onClick={() => film.undoEdit(false)}><Undo2 /></Button></Tip>
         <Tip label={<>Redo <Kbd>⇧⌘Z</Kbd></>} side="bottom"><Button size="iconSm" variant="ghost" aria-label="Redo" onClick={() => film.undoEdit(true)}><Redo2 /></Button></Tip>
         <HistoryButton project={p} open={historyOpen} onOpenChange={setHistoryOpen} onRestored={np => { setP(np); film.setEditing(null) }} />
@@ -189,10 +200,11 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
         <Tip label="Files: everything you brought in" side="bottom">
           <Button size="iconSm" variant={footage ? 'secondary' : 'ghost'} onClick={() => setFootage(x => !x)} aria-label="Files"><Images /></Button>
         </Tip>
+        </>}
         {fs && <Tip label={fs.on ? 'Back into the chat' : 'Fill the window'} side="bottom">
           <Button size="iconSm" variant="ghost" onClick={fs.toggle} aria-label={fs.on ? 'Back into the chat' : 'Fill the window'}>{fs.on ? <Minimize2 /> : <Maximize2 />}</Button>
         </Tip>}
-        <Button data-tour="export" size="sm" variant="primary" onClick={() => setExporting(true)}><Upload />Export</Button>
+        {!compact && <Button data-tour="export" size="sm" variant="primary" onClick={() => setExporting(true)}><Upload />Export</Button>}
       </div>
 
       <div className={cn('relative flex min-h-0 flex-1 flex-col bg-canvas', compact ? 'gap-1.5 p-2' : 'gap-2 p-3')}>

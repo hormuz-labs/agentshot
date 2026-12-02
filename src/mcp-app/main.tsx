@@ -81,7 +81,7 @@ const canFill = (ctx: Record<string, any>) => Array.isArray(ctx.availableDisplay
 
 /** The editor on another of the person's projects; the chat's model hears of it (its tools default to the newest). */
 async function openProject(folder: string) {
-  const r = await tool('editor_view', { project: folder })
+  const r = await tool('editor_view', { project: folder, open: true })
   if (!r.structuredContent || 'start' in r.structuredContent) throw new Error('AgentShot couldn’t open that project.')
   take(r.structuredContent as EditorView)
   void host.request('ui/update-model-context', { content: [{ type: 'text', text: `The user switched AgentShot's editor to project "${folder}": use project "${folder}" in tool calls about what they are looking at.` }] }).catch(() => {})
@@ -89,7 +89,8 @@ async function openProject(folder: string) {
 /** a new project: the start screen, to bring files in (set by App) */
 let startNew: () => void = () => {}
 
-const chat = (ctx: Record<string, any>): Chat => ({
+const chat = (ctx: Record<string, any>, frame: number): Chat => ({
+  frame,
   projects: async () => (await tool('editor_projects')).structuredContent as ProjectList,
   openProject,
   ...(view?.upload ? { newProject: () => startNew() } : {}),
@@ -120,6 +121,9 @@ function App() {
   const [mediaVersion, setMediaVersion] = useState(0)
   const [problem, setProblem] = useState('')
   const [start, setStart] = useState(starting)
+  // how tall the chat made the frame: the card fits in it
+  const [frame, setFrame] = useState(window.innerHeight)
+  useEffect(() => { const on = () => setFrame(window.innerHeight); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) }, [])
   // a new project asked for from the editor: its start screen, with a way back
   const [fresh, setFresh] = useState(false)
   useEffect(() => { startNew = () => setFresh(true) }, [])
@@ -143,13 +147,22 @@ function App() {
   if (problem && !v) return <p className="p-6 text-sm text-dim">{problem}</p>
   if (!v || !ready) return <p className="flex h-40 items-center justify-center text-sm text-dim">Opening AgentShot…</p>
   // a project of its own each: switching starts the editor afresh on it
-  return <ChatEditor key={v.project.dir} initial={v.project} folder={v.folder} chat={chat(host.context)} mediaVersion={mediaVersion} />
+  return <ChatEditor key={v.project.dir} initial={v.project} folder={v.folder} chat={chat(host.context, frame)} mediaVersion={mediaVersion} />
 }
 
 host.on('ui/notifications/tool-result', (r: ToolResult) => {
   if (r.isError || !r.structuredContent) return
   const v = r.structuredContent as EditorView | StartView
   take(v)
+  // the chat hands a card the result it opened with, also when it draws it again (reloading it, moving it beside the
+  // conversation) after the user switched project in it. A switch, or the model opening the editor on a project, makes
+  // that project the newest: so the card shows the newest, not the one in its result.
+  if (!('start' in v && v.start)) {
+    void host.callTool('editor_view', {}).then(r => {
+      const now = r.structuredContent as EditorView | StartView | undefined
+      if (!r.isError && now && !('start' in now && now.start) && (now as EditorView).folder !== view?.folder) take(now)
+    }).catch(() => {})
+  }
   // just opened (not an old card drawn again): beside the chat, where the chat can put it
   const ctx = host.context
   // (two minutes: the call, then the chat loading the page; a card drawn again from the history is far older)
@@ -159,7 +172,14 @@ host.on('ui/notifications/tool-result', (r: ToolResult) => {
 })
 host.on('ui/notifications/host-context-changed', contextChanged)
 // inline, the chat sizes its frame to the page
-new ResizeObserver(() => { if (document.body.dataset.mode !== 'fullscreen') host.notify('ui/notifications/size-changed', { height: Math.ceil(document.documentElement.scrollHeight) }) }).observe(document.body)
+// inline, the chat sizes its frame to the page; the card asks for its height (it fits in less: see ChatEditor)
+const askSize = () => {
+  if (document.body.dataset.mode === 'fullscreen') return
+  host.notify('ui/notifications/size-changed', { height: Number(document.body.dataset.want) || Math.ceil(document.documentElement.scrollHeight) })
+}
+new ResizeObserver(askSize).observe(document.body)
+// the card asking for more than it has: its size doesn't change by that, so ask now
+new MutationObserver(askSize).observe(document.body, { attributes: true, attributeFilter: ['data-want'] })
 setInterval(() => { if (view && document.visibilityState === 'visible') void refresh() }, 2500)
 
 createRoot(document.getElementById('root')!).render(<StrictMode><TooltipProvider><App /></TooltipProvider></StrictMode>)

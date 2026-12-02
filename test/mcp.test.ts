@@ -547,7 +547,7 @@ describe('the editor’s projects (switching, and a new one)', () => {
 
   it('opens a recent project that isn’t open yet when the page switches to it', async () => {
     const { e, b, openProject } = withRecent()
-    const r = await callTool(e, 'editor_view', { project: 'holiday' }, never, 'x', () => 'm/')
+    const r = await callTool(e, 'editor_view', { project: 'holiday', open: true }, never, 'x', () => 'm/')
     expect(r.isError).toBeFalsy()
     expect(openProject).toHaveBeenCalledWith(b.dir)
     expect((r.structuredContent as { folder: string }).folder).toBe('holiday')
@@ -555,7 +555,7 @@ describe('the editor’s projects (switching, and a new one)', () => {
 
   it('opens nothing that isn’t one of the recent projects', async () => {
     const { e, openProject } = withRecent()
-    expect((await callTool(e, 'editor_view', { project: 'secret' }, never, 'x', () => 'm/')).isError).toBe(true)
+    expect((await callTool(e, 'editor_view', { project: 'secret', open: true }, never, 'x', () => 'm/')).isError).toBe(true)
     expect(openProject).not.toHaveBeenCalled()
   })
 })
@@ -570,5 +570,29 @@ describe('the editor’s projects where there is no list (a cloud worker), and p
     const e = editor({ snapshot: () => undefined, page: () => '', recent: () => [{ id: 'a', title: 'A', dir: '/films/a', openedAt: 1, thumb: '/etc/passwd' }] })
     const r = await callTool(e, 'editor_projects', {}, never, 'x', () => 'm/')
     expect(r.structuredContent).toEqual({ projects: [{ folder: 'a', title: 'A', openedAt: 1 }], newProject: false })
+  })
+})
+
+describe('switching in the editor counts as opening the project', () => {
+  it('makes the project switched to the one opened last, so calls naming none get it', async () => {
+    const a = { dir: '/films/a', title: 'A' }, b = { dir: '/films/b', title: 'B' }
+    const open = [a, b] // b opened last
+    const project = (dir: string) => ({ id: 'p', title: dir, dir, createdAt: 1, notes: [], current: 'v1', versions: [{ id: 'v1', path: 'media/x.mp4', title: 'Original', createdAt: 1, by: 'import' as const }], media: {}, timeline: { width: 640, height: 360, fps: 30, items: [] } })
+    const openProject = vi.fn(async (dir: string) => { const i = open.findIndex(p => p.dir === dir); open.push(...open.splice(i, 1)) })
+    const e = editor({ projects: () => open, snapshot: d => ({ project: project(d) as never, edited: false }), page: () => '', recent: () => [], openProject })
+    // the page looking again names its project, but isn't switching
+    await callTool(e, 'editor_view', { project: 'a' }, never, 'x', () => 'm/')
+    expect(openProject).not.toHaveBeenCalled()
+    await callTool(e, 'editor_view', { project: 'a', open: true }, never, 'x', () => 'm/')
+    expect(openProject).toHaveBeenCalledWith('/films/a')
+    const after = await callTool(e, 'editor_view', {}, never, 'x', () => 'm/')
+    expect((after.structuredContent as { folder: string }).folder).toBe('a')
+    // already the one opened last: nothing to do
+    openProject.mockClear()
+    await callTool(e, 'editor_view', { project: 'a', open: true }, never, 'x', () => 'm/')
+    expect(openProject).not.toHaveBeenCalled()
+    // the model opening the editor on one is opening it too
+    await callTool(e, 'open_editor', { project: 'b' }, never, 'x', () => 'm/')
+    expect(openProject).toHaveBeenCalledWith('/films/b')
   })
 })

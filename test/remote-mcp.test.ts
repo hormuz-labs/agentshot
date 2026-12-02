@@ -393,3 +393,17 @@ describe('the editor’s projects from the web, and attachments', () => {
     expect(add.description).toMatch(/attached in the chat with no link to it can't come this way: open_editor/)
   })
 })
+
+describe('switching in the editor, from the web', () => {
+  it('opens the project switched to on the worker, so it is their newest and calls naming none get it', async () => {
+    const { chat, invoke, projects } = await setup()
+    const c = await chat()
+    await c.callTool({ name: 'editor_view', arguments: { project: 'film-1' } }) // the page looking again: not a switch
+    expect(invoke.mock.calls.some(([m]) => m === 'project:open')).toBe(false)
+    await c.callTool({ name: 'editor_view', arguments: { project: 'film-1', open: true } }) // the older one
+    expect(invoke).toHaveBeenCalledWith('project:open', [projects[0].dir])
+    invoke.mockClear()
+    await c.callTool({ name: 'editor_view', arguments: { project: 'film-2', open: true } }) // already the newest: nothing to open
+    expect(invoke.mock.calls.some(([m]) => m === 'project:open')).toBe(false)
+  })
+})
