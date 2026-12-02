@@ -41,6 +41,9 @@ type Options = {
   linkMs?: number
   /** how long to wait for a worker restarting into the person's space, and how often to ask again */
   retry?: { totalMs: number; stepMs: number }
+  /** The tools a cloud worker lists, as this server ships them (chat-host/tools.json, made from the app's code): a chat
+   *  gets them at once, with no worker leased yet. Without it, each person's worker is asked. */
+  tools?: Tool[]
   /** brings a video in from a link (add_video): see intake.ts */
   addVideo?(worker: Worker, url: string, dir?: string): Promise<{ dir: string; title?: string }>
 }
@@ -69,7 +72,10 @@ export function chatHost(o: Options) {
   const metadata = `${base}/.well-known/oauth-protected-resource/mcp`
   const linkMs = o.linkMs ?? 6 * 60 * 60_000
   // every worker runs the same AgentShot: its tools, as one gave them, for an hour
-  let tools: { list: Tool[]; until: number } | undefined
+  // as shipped, with what this server adds: a chat waits for none of it
+  const shipped = o.tools && [...o.tools.filter(t => t.name !== 'add_files'), ADD_VIDEO, UPLOAD_START]
+  // else as each person's worker gives them: kept for that person only (a guide list may hold their own skills)
+  const asked = new Map<string, { list: Tool[]; until: number }>()
 
   const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
     res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body))
@@ -101,11 +107,14 @@ export function chatHost(o: Options) {
   }
 
   async function toolList(person: Person, token: string) {
-    if (!tools || tools.until < Date.now()) {
-      const list = await onWorker(person, token, w => rpc(w, 'outside:tools', [])) as Tool[]
-      tools = { list: [...list.filter(t => t.name !== 'add_files'), ADD_VIDEO, UPLOAD_START], until: Date.now() + 60 * 60_000 }
-    }
-    return tools.list
+    if (shipped) return shipped
+    const had = asked.get(person.sub)
+    if (had && had.until > Date.now()) return had.list
+    const list = await onWorker(person, token, w => rpc(w, 'outside:tools', [])) as Tool[]
+    const mine = [...list.filter(t => t.name !== 'add_files'), ADD_VIDEO, UPLOAD_START]
+    if (asked.size > 10_000) asked.clear()
+    asked.set(person.sub, { list: mine, until: Date.now() + 60 * 60_000 })
+    return mine
   }
 
   type Recent = { dir: string; title?: string }[]

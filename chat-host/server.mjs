@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs'
 import { chatHost } from './src/host.ts'
 import { People } from './src/people.ts'
 import { addVideo } from './src/intake.ts'
+// the tools a cloud worker lists, made from the app's code (test/chat-host-tools.test.ts keeps it up to date)
+import tools from './tools.json' with { type: 'json' }
 
 const need = name => { const v = process.env[name]; if (!v) throw new Error(`Set ${name} (see chat-host/README.md).`); return v }
 const clerk = need('CLERK_ISSUER')
@@ -18,6 +20,7 @@ const server = createServer(chatHost({
   secret: need('LINK_SECRET'),
   page: () => html,
   addVideo: (worker, url, dir) => addVideo(worker, url, dir),
+  tools,
 }))
 // Google's load balancer keeps a connection to us open for up to 10 minutes and sends the next request down it; Node
 // closes an idle one after 5 seconds, and a request sent as it closes comes back to the chat as "Bad Gateway". Keep

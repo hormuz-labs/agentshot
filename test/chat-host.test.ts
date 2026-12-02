@@ -333,3 +333,28 @@ describe('AgentShot’s guides from the web', () => {
     expect(c.getInstructions()).toMatch(/read_guide/)
   })
 })
+
+describe('the tools, at once', () => {
+  it('come from what the server ships, with no worker leased or even reachable', async () => {
+    const shipped = [{ name: 'projects', inputSchema: { type: 'object' } }, { name: 'add_files', inputSchema: { type: 'object' } }, { name: 'read_guide', inputSchema: { type: 'object' } }]
+    const f = vi.fn(async (url: string | URL | Request) => String(url).endsWith('/oauth/userinfo') ? Response.json({ sub: 'user_maya' }) : new Response('down', { status: 503 }))
+    const people = new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch })
+    const server = createServer(chatHost({ publicUrl: 'http://127.0.0.1', clerk: 'https://clerk.test', people, secret: 's', page: () => '', tools: shipped }))
+    await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
+    cleanups.push(() => new Promise(ok => server.close(ok)))
+    const client = new Client({ name: 'claude.ai', version: '1' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${(server.address() as { port: number }).port}/mcp`), { requestInit: { headers: { authorization: 'Bearer t' } } }))
+    cleanups.push(() => client.close())
+    const at = Date.now()
+    expect((await client.listTools()).tools.map(t => t.name)).toEqual(['projects', 'read_guide', 'add_video', 'upload_start'])
+    expect(Date.now() - at).toBeLessThan(1000)
+    expect(f.mock.calls.some(([u]) => String(u).includes('/v1/'))).toBe(false) // no key, no lease
+  })
+
+  it('asked of a worker (no list shipped), are kept per person: one person’s own guides are nobody else’s', async () => {
+    const { chat, invoke } = await setup()
+    const c = await chat()
+    await c.listTools(); await c.listTools()
+    expect(invoke.mock.calls.filter(([m]) => m === 'outside:tools')).toHaveLength(1)
+  })
+})
