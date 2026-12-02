@@ -1228,6 +1228,10 @@ function wire() {
     snapshot: dir => { const p = open.get(dir); return p && { project: p, edited: editedOf(p) } },
     page: () => readFileSync(join(import.meta.dirname, 'mcp-app', 'editor.html'), 'utf8'),
     preview: (dir, rel, signal) => chatPreviews.get(dir, rel, signal),
+    // the editor page's project menu: the recent projects, and opening one to switch to it
+    // (never on a cloud worker: its recent projects are everyone's who leased it; chat-host lists a person's own)
+    ...(WORKER_MODE ? {} : { recent: () => Projects.recent() }),
+    openProject: async dir => { await handlers.get('project:open')!(undefined as unknown as Electron.IpcMainInvokeEvent, dir) },
     // AgentShot's guides (its skills switched on, the person's own too), for agents outside the app
     guides: () => (skills ? guidesOf(skills.enabled()) : []),
     guide: (id, file) => { if (!skills) throw new Error('AgentShot is still starting. Try again in a moment.'); return readGuide(skills.enabled(), id, file) },

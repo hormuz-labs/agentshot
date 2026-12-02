@@ -23,7 +23,8 @@ const INSTRUCTIONS =
   '- Start with project_state. Know the footage before deciding: transcript, analyze_video, speakers, look.\n' +
   '- How AgentShot does each kind of work well (Reels and Shorts, talking heads, promos, titles, music, cleanup…) is in its guides: read the one that fits with read_guide before that kind of work (its description lists them).\n' +
   '- Plain cuts, trims, reordering and volume: edit_timeline. Anything else: ffmpeg, then propose_version; the user keeps it or sends it back in the editor.\n' +
-  '- A video the user gives as a link (or a file the chat gives a link to): add_video brings it in, as a new project or into one.'
+  '- A video the user gives as a link (or a file the chat gives a link to): add_video brings it in, as a new project or into one.\n' +
+  '- A file the user attached in this chat can\'t be passed to these tools. Open the editor (open_editor) and ask them to drop it there: its start screen, or Add files in its header, sends it to their AgentShot space.'
 
 type Any = Record<string, any>
 type Tool = { name: string; description?: string; inputSchema: Any; _meta?: Any }
@@ -50,7 +51,7 @@ type Options = {
 
 const ADD_VIDEO: Tool = {
   name: 'add_video',
-  description: 'Bring a video (or a picture or sound) into AgentShot from a link: an https address the user gave, or a file the chat attached. Without project it becomes a new project; with project it is added to that one. Returns the project.',
+  description: 'Bring a video (or a picture or sound) into AgentShot from a link: an https address the user gave, or a link the chat gives for a file. Without project it becomes a new project; with project it is added to that one. Returns the project. A file attached in the chat with no link to it can\'t come this way: open_editor, and the user drops it in the editor.',
   inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'https address of the file' }, project: { type: 'string', description: 'add it to this project (a name from projects)' } }, required: ['url'] },
 }
 
@@ -117,7 +118,7 @@ export function chatHost(o: Options) {
     return mine
   }
 
-  type Recent = { dir: string; title?: string }[]
+  type Recent = { dir: string; title?: string; openedAt?: number; thumb?: string }[]
   // each call names a project, and the worker is far: the list of their projects is kept a few seconds, not asked for
   // before every call (an editor looks again every few seconds)
   const lists = new Map<string, { list: Recent; until: number }>()
@@ -154,6 +155,15 @@ export function chatHost(o: Options) {
       if (typeof project === 'string' && project && !named(recent, project)) recent = await recentOf(person, token, true)
       // none yet: maybe one has just arrived
       else if (!recent.length) recent = await recentOf(person, token, true)
+      // the editor page's project menu: theirs only (the bridge lists a person's own), each picture through a signed link
+      if (name === 'editor_projects') {
+        const all = await recentOf(person, token, true)
+        const projects = all.map(p => ({
+          folder: basename(p.dir), title: p.title || basename(p.dir), ...(p.openedAt ? { openedAt: p.openedAt } : {}),
+          ...(p.thumb ? { thumb: `${base}/media/${signLink(o.secret, { sub: person.sub, dir: p.dir, exp: Date.now() + linkMs, key: o.people.keyOf(person.sub) })}/thumb.jpg` } : {}),
+        }))
+        return { content: [{ type: 'text', text: `${projects.length} projects.` }], structuredContent: { projects, newProject: true } }
+      }
       if (name === 'projects') {
         return text(recent.length ? recent.map((p, i) => `${basename(p.dir)}: "${p.title || basename(p.dir)}"${i === 0 ? ' (used when no project is given)' : ''}`).join('\n') : 'No projects yet.')
       }

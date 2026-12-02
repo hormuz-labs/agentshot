@@ -27,3 +27,7 @@ export async function sendFile(tool: (name: string, args?: Record<string, unknow
 
 /** The files a drop or a picker gave, videos and pictures and sounds first in the order given. */
 export const filesOf = (list: FileList | null | undefined) => Array.from(list || []).filter(f => f.size > 0)
+
+/** Which project a file goes into: [target] a project's folder, null for a new project, left out the one on screen
+ *  ([current]). Undefined: a new project. */
+export const uploadTarget = (target: string | null | undefined, current: string | undefined) => (target === null ? undefined : target ?? current)

@@ -24,7 +24,8 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?
     const dir = join(root, `film-${i + 1}`)
     await mkdir(join(dir, 'media'), { recursive: true })
     await writeFile(join(dir, 'media', 'talk.mp4'), '0123456789')
-    return { dir, title: `Film ${i + 1}` }
+    if (i === 0) await writeFile(join(dir, 'thumb.jpg'), Buffer.from([0xff, 0xd8, 0xff]))
+    return { dir, title: `Film ${i + 1}`, openedAt: 100 + i, ...(i === 0 ? { thumb: join(dir, 'thumb.jpg') } : {}) }
   }))
   const invoke = vi.fn(async (method: string, args: unknown[]) => {
     if (method === 'project:recent') return [...projects].reverse() // newest first
@@ -356,5 +357,39 @@ describe('the tools, at once', () => {
     const c = await chat()
     await c.listTools(); await c.listTools()
     expect(invoke.mock.calls.filter(([m]) => m === 'outside:tools')).toHaveLength(1)
+  })
+})
+
+describe('the editor’s projects, from the web', () => {
+  it('lists the person’s own projects, newest first, with a link to each one’s picture, and says a new one can be made', async () => {
+    const { chat, base } = await setup()
+    const r = await (await chat()).callTool({ name: 'editor_projects', arguments: {} }) as { structuredContent: { projects: { folder: string; title: string; thumb?: string }[]; newProject: boolean } }
+    expect(r.structuredContent.newProject).toBe(true)
+    expect(r.structuredContent.projects.map(p => [p.folder, p.title])).toEqual([['film-2', 'Film 2'], ['film-1', 'Film 1']])
+    const thumb = r.structuredContent.projects[1].thumb!
+    expect(thumb).toMatch(new RegExp(`^${base}/media/[^/]+/thumb\\.jpg$`))
+    expect((await get(thumb)).status).toBe(200)
+    expect(r.structuredContent.projects[0].thumb).toBeUndefined()
+  })
+})
+
+describe('the editor’s projects from the web, and attachments', () => {
+  it('never asks a worker for the project list (its list would be everyone’s), and switches the editor to the one named', async () => {
+    const { chat, invoke, projects } = await setup()
+    const c = await chat()
+    await c.callTool({ name: 'editor_projects', arguments: {} })
+    expect(invoke.mock.calls.some(([m, a]) => m === 'outside:call' && (a as unknown[])[1] === 'editor_projects')).toBe(false)
+    // switching: the editor asks for the older one by its folder
+    const view = await c.callTool({ name: 'editor_view', arguments: { project: 'film-1' } }) as { isError?: boolean }
+    expect(view.isError).toBeFalsy()
+    expect(invoke).toHaveBeenCalledWith('outside:call', [projects[0].dir, 'editor_view', {}])
+  })
+
+  it('tells the chat’s model that an attached file goes in through the editor, not add_video', async () => {
+    const { chat } = await setup()
+    const c = await chat()
+    expect(c.getInstructions()).toMatch(/attached in this chat can't be passed to these tools\. Open the editor \(open_editor\)/)
+    const add = (await c.listTools()).tools.find(t => t.name === 'add_video')!
+    expect(add.description).toMatch(/attached in the chat with no link to it can't come this way: open_editor/)
   })
 })

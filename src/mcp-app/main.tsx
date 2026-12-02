@@ -12,7 +12,8 @@ import { MediaSource, sendThroughMcp, steadyAddress, type Address } from './medi
 import { ChatEditor, type Chat } from './ChatEditor'
 import type { EditorView, StartView } from '../shared/editor-view'
 import { StartScreen } from './StartScreen'
-import { sendFile, type Sent } from './upload'
+import type { ProjectList } from './ProjectsPanel'
+import { sendFile, uploadTarget, type Sent } from './upload'
 import type { Project } from '../shared/types'
 
 const host = new Host(m => window.parent.postMessage(m, '*'))
@@ -66,7 +67,9 @@ function paint(ctx: Record<string, any>) {
 }
 
 /** A file the user chose, into their space (into the open project, or as a new one); the model hears of it. */
-async function send(file: File, progress: (done: number) => void, into = view?.folder): Promise<Sent> {
+/** [into]: a project's folder; null for a new project; left out, the one on screen. */
+async function send(file: File, progress: (done: number) => void, target?: string | null): Promise<Sent> {
+  const into = uploadTarget(target, view?.folder)
   const sent = await sendFile((name, args) => host.callTool(name, args || {}).then(r => { if (r.isError) throw new Error(textOf(r) || 'AgentShot couldn’t take the file.'); return r }), file, into, progress)
   void host.request('ui/update-model-context', { content: [{ type: 'text', text: into ? `In the AgentShot editor the user added ${file.name} to project "${sent.folder}".` : `In the AgentShot editor the user brought in ${file.name}: it is the new project "${sent.folder}".` }] }).catch(() => {})
   return sent
@@ -76,7 +79,20 @@ async function send(file: File, progress: (done: number) => void, into = view?.f
  *  (Claude on the web: its own expand button does it). */
 const canFill = (ctx: Record<string, any>) => Array.isArray(ctx.availableDisplayModes) && ctx.availableDisplayModes.includes('fullscreen')
 
+/** The editor on another of the person's projects; the chat's model hears of it (its tools default to the newest). */
+async function openProject(folder: string) {
+  const r = await tool('editor_view', { project: folder })
+  if (!r.structuredContent || 'start' in r.structuredContent) throw new Error('AgentShot couldn’t open that project.')
+  take(r.structuredContent as EditorView)
+  void host.request('ui/update-model-context', { content: [{ type: 'text', text: `The user switched AgentShot's editor to project "${folder}": use project "${folder}" in tool calls about what they are looking at.` }] }).catch(() => {})
+}
+/** a new project: the start screen, to bring files in (set by App) */
+let startNew: () => void = () => {}
+
 const chat = (ctx: Record<string, any>): Chat => ({
+  projects: async () => (await tool('editor_projects')).structuredContent as ProjectList,
+  openProject,
+  ...(view?.upload ? { newProject: () => startNew() } : {}),
   ...(view?.upload ? { upload: (file: File, progress: (done: number) => void) => send(file, progress) } : {}),
   async say(text, still) {
     const words = { type: 'text', text }
@@ -104,6 +120,9 @@ function App() {
   const [mediaVersion, setMediaVersion] = useState(0)
   const [problem, setProblem] = useState('')
   const [start, setStart] = useState(starting)
+  // a new project asked for from the editor: its start screen, with a way back
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => { startNew = () => setFresh(true) }, [])
   useEffect(() => { const fn = () => { setV(view); setStart(starting) }; viewListeners.add(fn); return () => { viewListeners.delete(fn) } }, [])
   useEffect(() => { const fn = () => setCtx(n => n + 1); contextListeners.add(fn); return () => { contextListeners.delete(fn) } }, [])
   useEffect(() => media.onChange(() => setMediaVersion(n => n + 1)), [])
@@ -118,10 +137,13 @@ function App() {
     const rel = cur ? v.project.proxies?.[cur.dry || cur.path] || cur.dry || cur.path : undefined
     void (async () => { if (!rel || sendThroughMcp(await media.probe(rel), v.media)) media.refuse(); setReady(true) })()
   }, [v, ready])
-  if (start) return <div className="p-3"><StartScreen fill={host.context.displayMode === 'fullscreen'} send={(file, progress, into) => send(file, progress, into)} onDone={async sent => { const r = await tool('editor_view', { project: sent.folder }); if (r.structuredContent) take(r.structuredContent as EditorView) }} /></div>
+  if (start || fresh) return <div className="p-3"><StartScreen fill={host.context.displayMode === 'fullscreen'} send={(file, progress, into) => send(file, progress, into ?? null)}
+    onBack={fresh && v ? () => setFresh(false) : undefined}
+    onDone={async sent => { await openProject(sent.folder); setFresh(false) }} /></div>
   if (problem && !v) return <p className="p-6 text-sm text-dim">{problem}</p>
   if (!v || !ready) return <p className="flex h-40 items-center justify-center text-sm text-dim">Opening AgentShot…</p>
-  return <ChatEditor initial={v.project} folder={v.folder} chat={chat(host.context)} mediaVersion={mediaVersion} />
+  // a project of its own each: switching starts the editor afresh on it
+  return <ChatEditor key={v.project.dir} initial={v.project} folder={v.folder} chat={chat(host.context)} mediaVersion={mediaVersion} />
 }
 
 host.on('ui/notifications/tool-result', (r: ToolResult) => {

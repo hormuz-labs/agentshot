@@ -2,7 +2,7 @@
 // app), under a header of its own (versions, undo, history, files, export). The chat it sits in is the agent: a note,
 // a box or a range is asked there, as the user's message, and what the user does by hand is told to its model.
 import { useEffect, useRef, useState } from 'react'
-import { FilePlus2, Images, Loader2, Maximize2, Minimize2, Pause, Play, Redo2, Undo2, Upload } from 'lucide-react'
+import { ChevronDown, FilePlus2, Images, Loader2, Maximize2, Minimize2, Pause, Play, Redo2, Undo2, Upload } from 'lucide-react'
 import { FilmPanel, useFilm } from '@/views/FilmPanel'
 import { ExportDialog } from '@/views/ExportDialog'
 import { FootagePanel } from '@/views/FootagePanel'
@@ -15,6 +15,7 @@ import { cn, timecode } from '@/lib/utils'
 import { voiceoverName } from '../shared/voiceover'
 import type { Anchor, Project } from '../shared/types'
 import logo from './logo.png'
+import { ProjectsPanel, type ProjectList } from './ProjectsPanel'
 
 const clean = (e: unknown) => String((e as Error)?.message ?? e)
 
@@ -29,6 +30,10 @@ export type Chat = {
   fullscreen?: { on: boolean; toggle(): void }
   /** How tall the page may be where it sits in the conversation, when the chat says. */
   room?: number
+  /** The person's projects, to switch to one; a new one (where the server takes files). */
+  projects?(): Promise<ProjectList>
+  openProject?(folder: string): Promise<void>
+  newProject?(): void
 }
 
 export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: Project; folder: string; chat: Chat; mediaVersion: number }) {
@@ -61,6 +66,7 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
   const [exporting, setExporting] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [footage, setFootage] = useState(false)
+  const [projectsOpen, setProjectsOpen] = useState(false)
   // what the ask at the selection is about, when it isn't the film's time (a voiceover to talk about)
   const [about, setAbout] = useState<string | undefined>()
   const picker = useRef<HTMLInputElement>(null)
@@ -159,7 +165,12 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
       <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-3">
         <img src={logo} alt="" className="size-6 shrink-0 rounded-md" />
         <span className="text-[11px] font-extrabold tracking-[0.12em] text-amber">AGENTSHOT</span>
-        <span className="min-w-0 max-w-[260px] truncate rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim" title={p.dir}>{p.title}</span>
+        {chat.projects
+          ? <button data-projects-button onClick={() => { stage.current?.video?.pause(); setProjectsOpen(x => !x); setFootage(false) }} aria-label="Your projects" aria-expanded={projectsOpen}
+              className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim hover:text-fg" title="Your projects: switch, or start a new one">
+              <span className="truncate">{p.title}</span><ChevronDown className="size-3 shrink-0" />
+            </button>
+          : <span className="min-w-0 max-w-[260px] truncate rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim" title={p.dir}>{p.title}</span>}
         <select
           data-tour="versions"
           className="h-[22px] min-w-0 max-w-[240px] cursor-default appearance-none truncate rounded-md bg-hover/80 px-1.5 text-xs text-dim outline-none hover:text-fg"
@@ -197,7 +208,10 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
             tell({ last: 'recorded a voiceover; it is in the film now.' })
           }}
           cameraHere
-          overlays={footage && <FootagePanel project={p} onClose={() => setFootage(false)} onInsert={rel => { setFootage(false); film.insertFootage(rel, time) }} />}
+          overlays={<>
+            {footage && <FootagePanel project={p} onClose={() => setFootage(false)} onInsert={rel => { setFootage(false); film.insertFootage(rel, time) }} />}
+            {projectsOpen && chat.projects && chat.openProject && <ProjectsPanel load={chat.projects} current={folder} onOpen={chat.openProject} onNew={chat.newProject} onClose={() => setProjectsOpen(false)} />}
+          </>}
           extra={sending && (
             <div role="status" className="space-y-1 rounded-lg bg-hover/60 px-3 py-2 text-xs">
               <p className="flex items-center gap-2"><Loader2 className="size-3.5 animate-spin text-amber" />Sending {sending.name}… {Math.round(sending.done * 100)}%</p>

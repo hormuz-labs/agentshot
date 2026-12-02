@@ -511,3 +511,64 @@ describe('AgentShot’s guides, for agents outside the app', () => {
     expect(c.getInstructions()).toMatch(/read_guide/)
   })
 })
+
+describe('the editor’s projects (switching, and a new one)', () => {
+  function withRecent() {
+    const root = mkdtempSync(join(tmpdir(), 'agentshot-recent-'))
+    const mk = (name: string, title: string, thumb: boolean) => {
+      const dir = join(root, name); mkdirSync(join(dir, 'media'), { recursive: true })
+      if (thumb) writeFileSync(join(dir, 'thumb.jpg'), Buffer.from([0xff, 0xd8, 0xff]))
+      return { id: name, dir, title, openedAt: 1, ...(thumb ? { thumb: join(dir, 'thumb.jpg') } : {}) }
+    }
+    const a = mk('launch', 'Launch', true), b = mk('holiday', 'Holiday', false)
+    const open = [{ dir: a.dir, title: a.title }]
+    const project = (dir: string, title: string) => ({ id: 'p', title, dir, createdAt: 1, notes: [], current: 'v1', versions: [{ id: 'v1', path: 'media/x.mp4', title: 'Original', createdAt: 1, by: 'import' as const }], media: {}, timeline: { width: 640, height: 360, fps: 30, items: [] } })
+    const openProject = vi.fn(async (dir: string) => { open.push({ dir, title: dir === b.dir ? 'Holiday' : '?' }) })
+    const e = editor({
+      projects: () => open,
+      snapshot: d => (open.some(p => p.dir === d) ? { project: project(d, open.find(p => p.dir === d)!.title) as never, edited: false } : undefined),
+      page: () => '<!doctype html>',
+      recent: () => [a, b],
+      openProject,
+    })
+    return { e, a, b, openProject }
+  }
+
+  it('lists the recent projects for the page, newest first, with a picture of each where there is one', async () => {
+    const { e, a } = withRecent()
+    expect(toolList(e).find(t => t.name === 'editor_projects')!._meta).toMatchObject({ ui: { visibility: ['app'] } })
+    const r = await callTool(e, 'editor_projects', {}, never, 'x', () => 'm/')
+    expect(r.structuredContent).toEqual({ projects: [
+      { folder: 'launch', title: 'Launch', openedAt: 1, thumb: 'data:image/jpeg;base64,/9j/' },
+      { folder: 'holiday', title: 'Holiday', openedAt: 1 },
+    ], newProject: false })
+    expect(a.dir).toBeTruthy()
+  })
+
+  it('opens a recent project that isn’t open yet when the page switches to it', async () => {
+    const { e, b, openProject } = withRecent()
+    const r = await callTool(e, 'editor_view', { project: 'holiday' }, never, 'x', () => 'm/')
+    expect(r.isError).toBeFalsy()
+    expect(openProject).toHaveBeenCalledWith(b.dir)
+    expect((r.structuredContent as { folder: string }).folder).toBe('holiday')
+  })
+
+  it('opens nothing that isn’t one of the recent projects', async () => {
+    const { e, openProject } = withRecent()
+    expect((await callTool(e, 'editor_view', { project: 'secret' }, never, 'x', () => 'm/')).isError).toBe(true)
+    expect(openProject).not.toHaveBeenCalled()
+  })
+})
+
+describe('the editor’s projects where there is no list (a cloud worker), and pictures from elsewhere', () => {
+  it('lists nothing on a cloud worker (its recent projects are everyone’s who leased it; chat-host lists a person’s own)', async () => {
+    const e = editor({ snapshot: () => undefined, page: () => '' }) // no recent(): as on a worker
+    const r = await callTool(e, 'editor_projects', {}, never, 'x', () => 'm/')
+    expect(r.structuredContent).toEqual({ projects: [], newProject: false })
+  })
+  it('never reads a picture from outside the project’s own folder', async () => {
+    const e = editor({ snapshot: () => undefined, page: () => '', recent: () => [{ id: 'a', title: 'A', dir: '/films/a', openedAt: 1, thumb: '/etc/passwd' }] })
+    const r = await callTool(e, 'editor_projects', {}, never, 'x', () => 'm/')
+    expect(r.structuredContent).toEqual({ projects: [{ folder: 'a', title: 'A', openedAt: 1 }], newProject: false })
+  })
+})

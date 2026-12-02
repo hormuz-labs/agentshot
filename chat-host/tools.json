@@ -78,6 +78,27 @@
   }
  },
  {
+  "name": "editor_projects",
+  "description": "For the editor page only: the user's projects, to switch to one or start a new one.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    }
+   }
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://agentshot/editor.html",
+    "visibility": [
+     "app"
+    ]
+   }
+  }
+ },
+ {
   "name": "editor_media",
   "description": "For the editor page only: a light copy of a film file, a piece at a time.",
   "inputSchema": {

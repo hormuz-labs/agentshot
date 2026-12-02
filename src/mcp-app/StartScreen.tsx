@@ -1,13 +1,13 @@
 // The editor with no projects yet (AgentShot in the cloud): bring videos in by dropping them here or choosing them; the
 // first starts the project, the rest go into it, and the editor opens on it. A link given in the chat works too (add_video), so it says so.
 import { useRef, useState } from 'react'
-import { Loader2, Upload } from 'lucide-react'
+import { ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { filesOf, type Sent } from './upload'
 import logo from './logo.png'
 
-export function StartScreen({ send, onDone, fill }: { send(file: File, progress: (done: number) => void, into?: string): Promise<Sent>; onDone(sent: Sent): void; /** beside the chat: fill it */ fill?: boolean }) {
+export function StartScreen({ send, onDone, fill, onBack }: { send(file: File, progress: (done: number) => void, into?: string): Promise<Sent>; onDone(sent: Sent): void; /** beside the chat: fill it */ fill?: boolean; /** back to the project it was opened from */ onBack?(): void }) {
   const picker = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const [sending, setSending] = useState<{ name: string; done: number; n: number; of: number } | null>(null)
@@ -35,11 +35,12 @@ export function StartScreen({ send, onDone, fill }: { send(file: File, progress:
   const pct = sending ? Math.round(sending.done * 100) : 0
   return (
     <div
-      className={cn('flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-canvas p-8 text-center text-fg', fill ? 'h-[calc(100vh-1.5rem)]' : 'h-[420px]', over && 'border-amber bg-amber-soft')}
+      className={cn('relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-canvas p-8 text-center text-fg', fill ? 'h-[calc(100vh-1.5rem)]' : 'h-[420px]', over && 'border-amber bg-amber-soft')}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }}
       onDragLeave={e => { if (e.currentTarget === e.target) setOver(false) }}
       onDrop={e => { e.preventDefault(); setOver(false); void take(filesOf(e.dataTransfer.files)) }}
     >
+      {onBack && !sending && <Button size="sm" variant="ghost" className="absolute left-3 top-3" onClick={onBack}><ArrowLeft />Back</Button>}
       {sending ? (
         // one file on its way: only that, in the middle
         <div role="status" aria-live="polite" className="flex w-full max-w-sm flex-col items-center gap-3">

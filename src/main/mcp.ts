@@ -14,7 +14,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, McpError, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { OutsideStatus } from '../shared/outside'
-import type { Project } from '../shared/types'
+import type { Project, RecentProject } from '../shared/types'
 import type { Guide } from './guides'
 import { APP_MIME, EDITOR_CALLS, EDITOR_URI, editorView, servable } from '../shared/editor-view'
 import { mobileArgs, mobileSchemas, projectArgument } from './mobile-contract'
@@ -44,6 +44,10 @@ export type Editor = {
   page?(): string
   /** A light copy of a project file for the editor page to play (small, H.264), made once: its absolute path. */
   preview?(dir: string, rel: string, signal: AbortSignal): Promise<string>
+  /** The projects opened lately (open now or not), newest first: the editor page's project menu. */
+  recent?(): RecentProject[]
+  /** Open one of those in AgentShot, for the editor page to switch to it. */
+  openProject?(dir: string): Promise<void>
   /** AgentShot's guides (its skills, src/main/guides.ts): how each kind of work is done well. */
   guides?(): Guide[]
   /** A guide's instructions, or a file it names. */
@@ -105,6 +109,8 @@ const EDITOR: OutsideTool[] = [
   { name: 'open_editor', description: 'Show the user AgentShot\'s editor right here in the chat: the film to play, its pieces on a timeline, and the cut waiting for review to keep or send back. Use it when the user wants to see, play or review the film, or edit it by hand.',
     parameters: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: EDITOR_URI }, 'openai/outputTemplate': EDITOR_URI } },
   { name: 'editor_view', description: 'For the editor page only: the project as the page shows it.',
+    parameters: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: EDITOR_URI, visibility: ['app'] } } },
+  { name: 'editor_projects', description: 'For the editor page only: the user\'s projects, to switch to one or start a new one.',
     parameters: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: EDITOR_URI, visibility: ['app'] } } },
 ]
 // A chat's frame may not load video from this computer (a page on the internet reaching 127.0.0.1). Then the page gets
@@ -206,7 +212,21 @@ export function whoOf(headers: { [name: string]: string | string[] | undefined }
 export async function callTool(editor: Editor, name: string, input: Any | undefined, signal: AbortSignal, who = 'Another agent', media?: (dir: string) => string, remote = false): Promise<ToolResult> {
   try {
     const { project, ...args } = input || {}
-    const open = editor.projects()
+    let open = editor.projects()
+    // the editor page's project menu: the recent ones with a picture each (a new project is made in the app here)
+    if (name === 'editor_projects' && hasEditor(editor)) {
+      const projects = await Promise.all((editor.recent?.() ?? []).map(async r => ({
+        folder: basename(r.dir), title: r.title, openedAt: r.openedAt,
+        ...(r.thumb && r.thumb.startsWith(r.dir) ? { thumb: `data:image/jpeg;base64,${(await readFile(r.thumb).catch(() => Buffer.alloc(0))).toString('base64')}` } : {}),
+      })))
+      return { content: [{ type: 'text', text: `${projects.length} projects.` }], structuredContent: { projects: projects.map(p => (p.thumb === 'data:image/jpeg;base64,' ? { folder: p.folder, title: p.title, openedAt: p.openedAt } : p)), newProject: false } }
+    }
+    // the page switches to a recent project that isn't open: open it first (only one of the recent ones)
+    if ((name === 'editor_view' || name === 'open_editor') && typeof project === 'string' && project && editor.recent && editor.openProject) {
+      const same = (a?: string) => !!a && a.toLowerCase() === project.toLowerCase()
+      const wanted = !open.some(p => p.dir === project || same(basename(p.dir)) || same(p.title)) && editor.recent().find(r => r.dir === project || same(basename(r.dir)) || same(r.title))
+      if (wanted) { await editor.openProject(wanted.dir); open = editor.projects() }
+    }
     if (name === 'projects') {
       return text(open.length ? open.map((p, i) => `${basename(p.dir)}: "${p.title}" in ${p.dir}${i === open.length - 1 ? ' (used when no project is given)' : ''}`).join('\n') : 'No project is open in AgentShot.')
     }

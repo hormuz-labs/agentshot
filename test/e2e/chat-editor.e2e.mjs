@@ -298,6 +298,27 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     await editor().getByRole('button', { name: 'Split', exact: true }).waitFor()
   })
 
+  // 11. switching projects in the editor: the project's name opens the person's projects; another is one click away,
+  // and the chat's model hears of it. On a computer a new project is made in the app, so none is offered here.
+  await step('switch to another project', 20_000, () => switchProject().catch(async e => {
+    console.log('  editor shows:', JSON.stringify(await editor().evaluate(() => ({ button: document.querySelector('[data-projects-button]')?.textContent, panel: !!document.querySelector('[data-projects-panel]'), projects: [...document.querySelectorAll('[data-project]')].map(x => x.getAttribute('data-project')), text: document.querySelector('[data-projects-panel]')?.textContent?.slice(0, 200) })).catch(err => String(err))))
+    throw e
+  }))
+  async function switchProject() {
+    const other = join(tmp, 'second-clip.mp4')
+    execFileSync(bundledBinary('ffmpeg'), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', other])
+    const second = await win.evaluate(f => window.agentshot.project.create(f), other)
+    await editor().locator('[data-projects-button]').click()
+    const panel = editor().getByRole('dialog', { name: 'Your projects' })
+    await panel.locator(`[data-project="${second.dir.split(/[\\/]/).pop()}"]`).waitFor()
+    assert.equal(await panel.locator('[data-project]').count(), 2, 'both projects listed')
+    assert.equal(await panel.getByRole('button', { name: 'New project' }).count(), 0, 'no new project on a computer')
+    await panel.locator(`[data-project="${second.dir.split(/[\\/]/).pop()}"]`).click()
+    await editor().locator('[data-projects-button]', { hasText: second.title }).waitFor()
+    const folder = second.dir.split(/[\\/]/).pop()
+    assert.ok(messages.some(m => m.method === 'ui/update-model-context' && (m.params?.content?.[0]?.text || '').includes(`switched AgentShot's editor to project "${folder}"`)), 'the model heard of the switch')
+  }
+
   console.log('\nstep                                 time    limit')
   for (const s of steps) console.log(`${s.name.padEnd(36)} ${(s.ms / 1000).toFixed(1).padStart(5)} s ${(s.limitMs / 1000).toFixed(0).padStart(5)} s`)
   const slow = steps.filter(s => s.ms > s.limitMs)
