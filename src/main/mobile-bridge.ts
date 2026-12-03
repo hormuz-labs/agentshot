@@ -185,13 +185,7 @@ export class MobileBridge {
     }
     return this.lease?.userId !== before
   }
-  private verifyAuth(token: string): (PairedDevice & { lessee?: string }) | undefined {
-    if (!token) return undefined
-    const dev = this.devices.get(token)
-    if (dev) {
-      if (dev.expiresAt < Date.now()) { this.devices.delete(token); this.saveState(); return undefined }
-      return dev
-    }
+  private parseLeaseToken(token: string) {
     const m = /^lease\.(\d+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token)
     if (!m) return undefined
     const expiresAt = Number(m[1])
@@ -199,23 +193,43 @@ export class MobileBridge {
     const payload = `${m[1]}.${m[2]}`
     const expected = createHmac('sha256', this.workerSecret).update(payload).digest('base64url')
     if (Buffer.byteLength(m[3]) !== Buffer.byteLength(expected) || !timingSafeEqual(Buffer.from(m[3]), Buffer.from(expected))) return undefined
-    // a cloud lease (pool:<user>) is good on a cloud worker, and only while the account says that person holds it
-    const scope = Buffer.from(m[2], 'base64url').toString('utf8')
-    if (scope.startsWith('pool:')) {
-      const lessee = scope.slice(5)
-      if (!this.options.pool || this.lease?.userId !== lessee || this.lease.until < Date.now()) return undefined
-      return { id: `lease:${m[2]}`, name: 'Cloud lessee', expiresAt: Math.min(expiresAt, this.lease.until), lessee }
+    return { expiresAt, encodedScope: m[2], scope: Buffer.from(m[2], 'base64url').toString('utf8') }
+  }
+  private verifyAuth(token: string): (PairedDevice & { lessee?: string }) | undefined {
+    if (!token) return undefined
+    const dev = this.devices.get(token)
+    if (dev) {
+      if (dev.expiresAt < Date.now()) { this.devices.delete(token); this.saveState(); return undefined }
+      return dev
     }
-    return { id: `lease:${m[2]}`, name: 'Leased client', expiresAt }
+    const parsed = this.parseLeaseToken(token)
+    if (!parsed) return undefined
+    // a cloud lease (pool:<user>) is good on a cloud worker, and only while the account says that person holds it
+    if (parsed.scope.startsWith('pool:')) {
+      const lessee = parsed.scope.slice(5)
+      if (!this.options.pool || this.lease?.userId !== lessee || this.lease.until < Date.now()) return undefined
+      return { id: `lease:${parsed.encodedScope}`, name: 'Cloud lessee', expiresAt: Math.min(parsed.expiresAt, this.lease.until), lessee }
+    }
+    return { id: `lease:${parsed.encodedScope}`, name: 'Leased client', expiresAt: parsed.expiresAt }
   }
   /** A cloud token from someone the worker doesn't know holds it yet: the lease may have just begun (the heartbeat,
-   *  every 30 s, hasn't told it). Ask the account now, at most every few seconds, and look again. */
+   *  every 30 s, hasn't told it). Ask the account now, at most every few seconds for the same token — a newly minted
+   *  token (from re-leasing after a 401) checks right away instead of waiting out the cooldown. */
   private leaseCheck?: Promise<void>
   private leaseCheckedAt = 0
+  private leaseCheckedToken?: string
   private async leaseBegun(token: string) {
-    if (!this.options.pool || !this.options.refreshLease || !token.startsWith('lease.')) return undefined
-    if (!this.leaseCheck && Date.now() - this.leaseCheckedAt > 3_000) {
+    if (!this.options.pool || !this.options.refreshLease) return undefined
+    const parsed = this.parseLeaseToken(token)
+    if (!parsed || !parsed.scope.startsWith('pool:')) return undefined
+    if (this.leaseCheck) {
+      await this.leaseCheck
+      const device = this.verifyAuth(token)
+      if (device) return device
+    }
+    if (!this.leaseCheck && (token !== this.leaseCheckedToken || Date.now() - this.leaseCheckedAt > 3_000)) {
       this.leaseCheckedAt = Date.now()
+      this.leaseCheckedToken = token
       this.leaseCheck = this.options.refreshLease().catch(() => {}).finally(() => { this.leaseCheck = undefined })
     }
     await this.leaseCheck
@@ -408,7 +422,11 @@ export class MobileBridge {
       return reply({ token, protocol: 1, fingerprint: this.fingerprint, urls: this.status().addresses, methods: Object.keys(mobileSchemas) })
     }
     const token = req.headers.authorization?.replace(/^Bearer /, '') || ''; const device = this.verifyAuth(token) ?? await this.leaseBegun(token)
-    if (!device) throw new HttpError(401, 'This phone is no longer paired with the computer. Pair it again with a new code from AgentShot → Settings → Mobile.')
+    if (!device) {
+      throw new HttpError(401, token.startsWith('lease.') || this.options.pool
+        ? 'Your AgentShot cloud session expired. Try again.'
+        : 'This phone is no longer paired with the computer. Pair it again with a new code from AgentShot → Settings → Mobile.')
+    }
     if (device.lessee) this.lastActive = Date.now()
     // leased, but the worker is still opening this person's space (it restarts into it): wait, don't reconnect
     if (device.lessee && this.options.session && this.options.session() !== device.lessee) {

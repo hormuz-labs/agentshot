@@ -300,6 +300,63 @@ describe('a cloud worker restarting into the person’s space', () => {
     expect(again.isError).toBeFalsy()
     expect(s.leases).toEqual([{}, { workerId: 'w1' }])
   })
+
+  it('recovers when the cached lease expired and the worker must refresh its lease via heartbeat on re-lease', async () => {
+    let leasedTo: string | undefined = 'user_maya'
+    let leaseSeq = 0
+    const root = await mkdtemp(join(tmpdir(), 'remote-mcp-expire-')); cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const dir = join(root, 'film-1')
+    await mkdir(join(dir, 'media'), { recursive: true })
+    const projects = [{ dir, title: 'Film 1' }]
+    const bridge: MobileBridge = new MobileBridge({
+      invoke: async (m, a) => {
+        if (m === 'project:recent') return projects
+        if (m === 'outside:call' && a[1] === 'open_editor') return { content: [{ type: 'text', text: 'open' }], structuredContent: { folder: 'film-1', media: 'agentshot-worker-media:/', project: { dir } } }
+        return null
+      },
+      projects: () => projects,
+      importFile: async () => null,
+      galleryFile: () => new Response(''),
+      pool: true,
+      session: () => 'user_maya',
+      projectsRoot: () => root,
+      refreshLease: async () => { bridge.setLease(leasedTo ? { userId: leasedTo, until: Date.now() + 60_000 } : undefined) },
+    })
+    cleanups.push(() => bridge.stop())
+    const status = await bridge.start()
+    const creds = bridge.workerCredentials() as { secret: string; fingerprint: string }
+    bridge.setLease({ userId: 'user_maya', until: Date.now() + 60_000 })
+    const f = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url)
+      if (u.endsWith('/oauth/userinfo')) return Response.json({ sub: 'user_maya', email: 'maya@example.com' })
+      if (u.endsWith('/v1/key')) return Response.json({ key: 'sk-maya', key_id: 'vk-maya' })
+      if (u.endsWith('/v1/workers/lease')) {
+        leaseSeq++
+        leasedTo = 'user_maya'
+        const exp = Date.now() + 24 * 60 * 60_000 + leaseSeq * 1000
+        return Response.json({ worker: { id: 'w1', urls: status.addresses.slice(0, 1), fingerprint: creds.fingerprint, token: signWorkerToken(creds.secret, 'user_maya', true, exp), expiresAt: exp } })
+      }
+      return new Response('', { status: 404 })
+    })
+    const people = new People({ clerk: 'https://clerk.test', account: 'https://account.test', fetch: f as typeof fetch })
+    const server: HttpServer = createServer(remoteMcp({ publicUrl: 'http://127.0.0.1:0', clerk: 'https://clerk.test', people, secret: 'link-secret', page: () => '<!doctype html>', retry: { totalMs: 5000, stepMs: 100 } }))
+    await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
+    cleanups.push(() => new Promise(ok => server.close(ok)))
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+    const client = new Client({ name: 'claude.ai', version: '1' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: 'Bearer maya-token' } } }))
+    cleanups.push(() => client.close())
+    // initial call populates cached lease in remote-mcp
+    expect((await client.callTool({ name: 'open_editor', arguments: {} }) as { isError?: boolean }).isError).toBeFalsy()
+    // lease expires on both account and worker while remote-mcp still caches w1
+    leasedTo = undefined
+    bridge.setLease(undefined)
+    // next call hits 401 -> remote-mcp re-leases w1 (getting a new token) -> worker refreshes lease immediately -> succeeds
+    const res = await client.callTool({ name: 'open_editor', arguments: {} }) as { isError?: boolean; content: { text: string }[] }
+    expect(res.isError).toBeFalsy()
+    expect(res.content[0].text).toBe('open')
+    expect(leaseSeq).toBe(2)
+  })
 })
 
 describe('asking the worker less', () => {

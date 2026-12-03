@@ -773,6 +773,42 @@ describe('cloud & home worker extensions', () => {
     expect(await hello()).toBe(200)
   })
 
+  it('on a cloud worker, immediately refreshes when a freshly re-leased token arrives right after a 401, and says cloud session expired (not phone unpaired)', async () => {
+    let leasedTo: string | undefined
+    let refreshes = 0
+    const bridge: MobileBridge = new MobileBridge({
+      invoke: async () => [], projects: () => [], importFile: async () => null, galleryFile: () => new Response(''), pool: true,
+      refreshLease: async () => { refreshes++; bridge.setLease(leasedTo ? { userId: leasedTo, until: Date.now() + 60_000 } : undefined) },
+    }); bridges.push(bridge)
+    const port = new URL((await bridge.start()).addresses[0]).port
+    const secret = (bridge.workerCredentials() as { secret: string }).secret
+    const ask = (token: string) => new Promise<{ status: number; body: string }>((ok, fail) => {
+      const req = request(`https://127.0.0.1:${port}/hello`, { rejectUnauthorized: false, headers: { authorization: `Bearer ${token}` } }, res => {
+        const chunks: Buffer[] = []; res.on('data', c => chunks.push(c)); res.on('end', () => ok({ status: res.statusCode!, body: Buffer.concat(chunks).toString() })); res.on('error', fail)
+      }); req.on('error', fail); req.end()
+    })
+    // forged lease token doesn't even hit refreshLease
+    const forged = await ask('lease.9999999999999.cG9vbDp1c2VyX21heWE.forged')
+    expect(forged.status).toBe(401)
+    expect(forged.body).not.toContain('Pair it again')
+    expect(forged.body).toContain('cloud session expired')
+    expect(refreshes).toBe(0)
+    // expired lease: first request checks account, sees no lease, returns 401
+    const oldToken = signWorkerToken(secret, 'user_maya', true, Date.now() + 60_000)
+    const first = await ask(oldToken)
+    expect(first.status).toBe(401)
+    expect(first.body).not.toContain('Pair it again')
+    expect(refreshes).toBe(1)
+    // repeating the exact same un-leased token within 3s is still throttled
+    expect((await ask(oldToken)).status).toBe(401)
+    expect(refreshes).toBe(1)
+    // client re-leases immediately (<3s later) and gets a new token: worker refreshes right away and accepts it
+    leasedTo = 'user_maya'
+    const newToken = signWorkerToken(secret, 'user_maya', true, Date.now() + 61_000)
+    expect((await ask(newToken)).status).toBe(200)
+    expect(refreshes).toBe(2)
+  })
+
   it('on a stateless worker: serves a lessee only once their space is open, within their quota, inside their space', async () => {
     const root = await mkdtemp(join(tmpdir(), 'agentshot-stateless-')); folders.push(root)
     const projectsRoot = join(root, 'users', 'user_maya', 'projects'), elsewhere = join(root, 'elsewhere')

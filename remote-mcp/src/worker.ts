@@ -132,6 +132,7 @@ export async function rpc(w: Worker, method: string, args: unknown[], timeoutMs 
   if (res.statusCode !== 200) {
     let message = `The cloud worker refused ${method} (${res.statusCode}).`
     try { const e = JSON.parse(text); if (typeof e?.error === 'string') message = e.error } catch { /* not JSON */ }
+    if (res.statusCode === 401) message = 'Your AgentShot cloud session expired. Try again.'
     throw new WorkerError(res.statusCode || 0, message)
   }
   return text ? JSON.parse(text) : null
@@ -150,6 +151,7 @@ export async function upload(w: Worker, name: string, size: number, body: Readab
   if (res.statusCode !== 200) {
     let message = `The cloud worker didn’t take the file (${res.statusCode}).`
     try { const e = JSON.parse(text); if (typeof e?.error === 'string') message = e.error } catch { /* not JSON */ }
+    if (res.statusCode === 401) message = 'Your AgentShot cloud session expired. Try again.'
     throw new WorkerError(res.statusCode || 0, message)
   }
   return JSON.parse(text)

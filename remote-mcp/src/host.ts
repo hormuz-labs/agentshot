@@ -92,10 +92,18 @@ export function remoteMcp(o: Options) {
     let w = await o.people.worker(person, token)
     const until = Date.now() + retry.totalMs
     let leasedAgain = false
+    let authRetries = 0
     for (let step = 1; ; step++) {
       try { return await run(w) } catch (e) {
         if (!(e instanceof WorkerError)) throw e
         if (whole && e.status === 401 && !leasedAgain) { leasedAgain = true; w = await o.people.worker(person, token, true); continue }
+        // a worker that just refused an expired lease may not have heard about the new lease yet (e.g. an older worker
+        // still inside its heartbeat-refresh cooldown): wait briefly and retry the fresh lease before giving up
+        if (whole && e.status === 401 && leasedAgain && authRetries < 2 && Date.now() + retry.stepMs < until) {
+          authRetries++
+          await new Promise(ok => setTimeout(ok, Math.min(retry.stepMs * (authRetries + 1), retry.stepMs * 4)))
+          continue
+        }
         const waitable = e.unsent || (whole && e.status === 503)
         if (waitable && Date.now() + retry.stepMs < until) {
           await new Promise(ok => setTimeout(ok, Math.min(retry.stepMs * step, retry.stepMs * 4)))
