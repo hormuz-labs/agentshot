@@ -2,7 +2,7 @@
 // app), under a header of its own (versions, undo, history, files, export). The chat it sits in is the agent: a note,
 // a box or a range is asked there, as the user's message, and what the user does by hand is told to its model.
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, FilePlus2, Images, Loader2, Maximize2, Minimize2, Pause, Play, Redo2, Undo2, Upload } from 'lucide-react'
+import { ChevronsUpDown, FilePlus2, FolderOpen, Images, Loader2, Maximize2, Minimize2, Pause, Play, Plus, Redo2, Undo2, Upload } from 'lucide-react'
 import { FilmPanel, useFilm } from '@/views/FilmPanel'
 import { ExportDialog } from '@/views/ExportDialog'
 import { FootagePanel } from '@/views/FootagePanel'
@@ -196,11 +196,23 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
       <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-3">
         <img src={logo} alt="AgentShot" title="AgentShot" className="size-6 shrink-0 rounded-md" />
         {chat.projects
-          ? <button data-projects-button onClick={() => { stage.current?.video?.pause(); setProjectsOpen(x => !x); setFootage(false) }} aria-label="Your projects" aria-expanded={projectsOpen}
-              className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim hover:text-fg" title="Your projects: switch, or start a new one">
-              <span className="truncate">{p.title}</span><ChevronDown className="size-3 shrink-0" />
-            </button>
+          ? <Tip label={chat.newProject ? 'All projects — switch or create a new one' : 'All projects — switch project'} side="bottom">
+              <button data-projects-button onClick={() => { stage.current?.video?.pause(); setProjectsOpen(x => !x); setFootage(false) }} aria-label="Your projects" aria-expanded={projectsOpen}
+                className={cn('flex h-7 min-w-0 max-w-[260px] items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors',
+                  projectsOpen ? 'border-amber/60 bg-amber-soft text-fg' : 'border-line bg-raised/70 text-fg hover:border-line-strong hover:bg-hover')}>
+                <FolderOpen className="size-3.5 shrink-0 text-dim" />
+                <span className="truncate">{p.title}</span>
+                <ChevronsUpDown className="size-3 shrink-0 text-dim" />
+              </button>
+            </Tip>
           : <span className="min-w-0 max-w-[260px] truncate rounded-md bg-hover/80 px-1.5 py-0.5 text-xs text-dim" title={p.dir}>{p.title}</span>}
+        {chat.newProject && !compact && (
+          <Tip label="Start a new project" side="bottom">
+            <Button size="sm" variant="ghost" onClick={() => { stage.current?.video?.pause(); setProjectsOpen(false); setFootage(false); chat.newProject!() }} aria-label="New project">
+              <Plus />New
+            </Button>
+          </Tip>
+        )}
         {!compact && <select
           data-tour="versions"
           className="h-[22px] min-w-0 max-w-[240px] cursor-default appearance-none truncate rounded-md bg-hover/80 px-1.5 text-xs text-dim outline-none hover:text-fg"
