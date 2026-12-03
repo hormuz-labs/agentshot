@@ -11,6 +11,15 @@ export type ToolResult = { content: { type: string; text?: string }[]; structure
 
 const isMsg = (m: unknown): m is Msg => !!m && typeof m === 'object' && (m as Msg).jsonrpc === '2.0'
 
+/** Readable name for whichever host app shows the editor (from MCP hostInfo), never hardcoded to one vendor. */
+export function hostLabel(name?: string): string {
+  const raw = (name || '').trim()
+  if (!raw || /^(chat|host|client|web|app|unknown)$/i.test(raw)) return 'The chat'
+  if (/chatgpt|openai/i.test(raw)) return 'ChatGPT'
+  if (/claude/i.test(raw)) return 'Claude'
+  return raw.replace(/\.(ai|com|app|dev)$/i, '').replace(/[-_]+/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase())
+}
+
 export class Host {
   private next = 1
   private waiting = new Map<number | string, { ok: (v: any) => void; fail: (e: Error) => void }>()

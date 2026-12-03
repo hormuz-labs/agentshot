@@ -1,7 +1,7 @@
 // How the editor page talks to the chat it's shown in (Claude, ChatGPT): JSON-RPC over postMessage, as MCP Apps
 // (io.modelcontextprotocol/ui) has it. src/mcp-app/host.ts is that conversation, with nothing of the page in it.
 import { describe, expect, it, vi } from 'vitest'
-import { Host, PROTOCOL } from '../src/mcp-app/host'
+import { Host, hostLabel, PROTOCOL } from '../src/mcp-app/host'
 
 type Msg = { jsonrpc: '2.0'; id?: number | string; method?: string; params?: any; result?: any; error?: any }
 /** A chat that answers the page's handshake the way Claude does, and records everything the page sends. */
@@ -34,6 +34,16 @@ describe('the editor page’s side of MCP Apps', () => {
     expect(req).toMatchObject({ method: 'ui/open-link', params: { url: 'https://mcp.agentshot.si/media/tok/exports/out.mp4?download=1' } })
     host.receive({ jsonrpc: '2.0', id: req.id, result: {} })
     await expect(p).resolves.toBeUndefined()
+  })
+
+  it('derives a readable display name for any host app', () => {
+    expect(hostLabel('claude.ai')).toBe('Claude')
+    expect(hostLabel('chatgpt-web')).toBe('ChatGPT')
+    expect(hostLabel('openai-apps')).toBe('ChatGPT')
+    expect(hostLabel('Cursor')).toBe('Cursor')
+    expect(hostLabel('goose-desktop')).toBe('Goose Desktop')
+    expect(hostLabel('chat')).toBe('The chat')
+    expect(hostLabel(undefined)).toBe('The chat')
   })
 
   it('calls the server’s tools through the chat and gets each answer back to the right call', async () => {

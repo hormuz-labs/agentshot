@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { setMediaResolver } from '@/lib/utils'
-import { Host, type ToolResult } from './host'
+import { Host, hostLabel, type ToolResult } from './host'
 import { makeBridge } from './bridge'
 import { MediaSource, sendThroughMcp, steadyAddress, type Address } from './media'
 import { ChatEditor, type Chat } from './ChatEditor'
@@ -88,9 +88,6 @@ async function openProject(folder: string) {
 }
 /** a new project: the start screen, to bring files in (set by App) */
 let startNew: () => void = () => {}
-
-/** Readable name for the chat host showing the editor (Claude, ChatGPT, or generic). */
-const hostLabel = (name?: string) => (/chatgpt|openai/i.test(name || '') ? 'ChatGPT' : /claude/i.test(name || '') ? 'Claude' : 'The chat')
 
 /** Signed browser download for a project file when running against the hosted cloud server. */
 function downloadProjectFile(absPath: string) {
