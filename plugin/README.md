@@ -76,7 +76,7 @@ exempt.
 `test/plugin-launcher.test.ts` drives the launcher against AgentShot's real MCP server. `test/plugin-packaging.test.ts`
 checks the manifests and runs the bundle end to end, and fails when the bundle is stale.
 
-## ChatGPT
+## ChatGPT & Claude on the web
 
-ChatGPT apps connect to a remote MCP server over HTTPS rather than starting one on your computer. Offering AgentShot
-there needs a hosted endpoint with its own sign-in, which is still open in #140.
+ChatGPT Apps and Claude on the web connect to AgentShot's hosted MCP server over HTTPS rather than starting a local
+process: see [remote-mcp/README.md](../remote-mcp/README.md) (`https://mcp.agentshot.si/mcp`).

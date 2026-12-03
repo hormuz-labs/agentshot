@@ -41,6 +41,14 @@ async function setup(o: { projects?: number; firstLeaseUrls?: string[]; opening?
       // the worker goes away in the middle of the work
       if (name === 'ffmpeg') { void bridge.stop(); return new Promise(() => {}) }
       if (name === 'open_editor') return { content: [{ type: 'text', text: 'open' }], structuredContent: { folder: 'x', media: 'agentshot-worker-media:/', project: { dir } } }
+      if (name === 'export_video') {
+        const expDir = join(dir, 'exports')
+        await mkdir(expDir, { recursive: true })
+        const mp4 = join(expDir, 'film.mp4'), srt = join(expDir, 'film.srt')
+        await writeFile(mp4, 'FULL-MP4-BYTES')
+        await writeFile(srt, '1\n00:00:00,000 --> 00:00:01,000\nHello\n')
+        return { content: [{ type: 'text', text: `Exported ${mp4} and ${srt}.` }] }
+      }
       return { content: [{ type: 'text', text: `${name} on ${dir}` }] }
     }
     return null
@@ -491,5 +499,27 @@ describe('playing in the chat', () => {
     expect(c.getServerVersion()).toMatchObject({ name: 'agentshot', title: 'AgentShot', icons: [{ src: `${base}/icon.png`, mimeType: 'image/png' }] })
     const { resources } = await c.listResources()
     expect(resources[0]).toMatchObject({ uri: EDITOR_URI, title: 'AI video editor', icons: [{ src: `${base}/icon.png`, mimeType: 'image/png' }] })
+  })
+
+  it('serves full original files with Content-Disposition on ?download=1 and appends download links to export_video', async () => {
+    const light = vi.fn(async (dir: string, rel: string) => { const f = join(dir, `${rel}.light.mp4`); await writeFile(f, 'small'); return f })
+    const { chat, base } = await setup({ light })
+    const c = await chat()
+    const media = ((await c.callTool({ name: 'open_editor', arguments: {} })) as { structuredContent: { media: string } }).structuredContent.media
+    // download=1 bypasses the light copy and sets Content-Disposition: attachment
+    const dl = await get(`${media}media/talk.mp4?download=1`)
+    expect(dl).toMatchObject({ status: 200, body: '0123456789' })
+    expect(dl.headers['content-disposition']).toBe('attachment; filename="talk.mp4"')
+    expect(light).not.toHaveBeenCalled()
+    // export_video includes clickable download links for both the mp4 and .srt
+    const exported = (await c.callTool({ name: 'export_video', arguments: { preset: 'original', captions: 'srt' } })) as { isError?: boolean; content: { text: string }[] }
+    expect(exported.isError).toBeFalsy()
+    const out = exported.content[0].text
+    const mp4Url = new RegExp(`\\[Download film\\.mp4\\]\\((${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/media/[^)]+\\?download=1)\\)`).exec(out)?.[1]
+    const srtUrl = new RegExp(`\\[Download film\\.srt\\]\\((${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/media/[^)]+\\?download=1)\\)`).exec(out)?.[1]
+    expect(mp4Url).toBeTruthy()
+    expect(srtUrl).toBeTruthy()
+    expect(await get(mp4Url!)).toMatchObject({ status: 200, body: 'FULL-MP4-BYTES' })
+    expect(await get(srtUrl!)).toMatchObject({ status: 200, body: '1\n00:00:00,000 --> 00:00:01,000\nHello\n' })
   })
 })

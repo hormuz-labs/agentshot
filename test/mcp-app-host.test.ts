@@ -22,7 +22,18 @@ describe('the editor page’s side of MCP Apps', () => {
     expect(sent[0]).toMatchObject({ jsonrpc: '2.0', method: 'ui/initialize', params: { protocolVersion: PROTOCOL, appInfo: { name: 'AgentShot editor' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } } })
     expect(sent[1]).toEqual({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} })
     expect(ready.hostInfo.name).toBe('Claude')
+    expect(host.hostInfo?.name).toBe('Claude')
     expect(host.context).toMatchObject({ theme: 'dark', displayMode: 'inline' })
+  })
+
+  it('asks the host to open links via ui/open-link', async () => {
+    const { host, sent } = chat()
+    await host.connect({ name: 'a', version: '1' }, {})
+    const p = host.openLink('https://mcp.agentshot.si/media/tok/exports/out.mp4?download=1', 'out.mp4')
+    const req = sent.at(-1)!
+    expect(req).toMatchObject({ method: 'ui/open-link', params: { url: 'https://mcp.agentshot.si/media/tok/exports/out.mp4?download=1' } })
+    host.receive({ jsonrpc: '2.0', id: req.id, result: {} })
+    await expect(p).resolves.toBeUndefined()
   })
 
   it('calls the server’s tools through the chat and gets each answer back to the right call', async () => {

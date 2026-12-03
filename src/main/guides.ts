@@ -20,7 +20,10 @@ export function guidesOf(enabled: Skill[]): Guide[] {
 // The guides speak to AgentShot's own agent; this says what differs for one outside it, instead of changing them.
 const NOTE = 'Written for AgentShot’s own agent; outside the app: where it says ask_user, ask the user in the chat (list the ' +
   'options); suggest_next, suggest next steps at the end of your reply; read a file it names with read_guide (name and file). ' +
-  'A tool it names that you don’t have isn’t available here: do that part another way, or ask the user to do it in the AgentShot app.\n\n'
+  'If you don’t have a local file write/edit tool (e.g. from the web): replace a motion clip by calling create_clip again with ' +
+  'the same id (then rerender_timeline if it is on the timeline), and for captions use create_clip (overlay: true) + overlay_clip ' +
+  'for styled word-by-word captions or export_video (captions: "burn" or "srt") for transcript captions. ' +
+  'Any other tool it names that you don’t have isn’t available here: do that part another way, or ask the user to do it in the AgentShot app.\n\n'
 
 /** A guide's instructions, or one of the files it names (in its own folder): plain Markdown. */
 export function readGuide(enabled: Skill[], id: string, file?: string): string {

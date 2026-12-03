@@ -146,11 +146,21 @@ fetch('/page').then(r => r.text()).then(t => { f.srcdoc = t })
     for (let i = 0; i < 100 && !told(); i++) await new Promise(ok => setTimeout(ok, 100))
     assert.ok(told(), 'the chat’s model was told the range')
     assert.match(told().params.content[0].text, /film time \d+\.\d\d–\d+\.\d\d s/)
-    await editor().getByText('Claude knows what you selected').waitFor()
+    await editor().getByText(/knows what you selected/).waitFor()
     // let it go: the model hears that too
     await editor().getByRole('button', { name: 'Cancel' }).click()
     for (let i = 0; i < 50 && !messages.some(m => /Nothing is selected in it now/.test(m.params?.content?.[0]?.text || '')); i++) await new Promise(ok => setTimeout(ok, 100))
     assert.ok(messages.some(m => /Nothing is selected in it now/.test(m.params?.content?.[0]?.text || '')), 'the model heard the selection went')
+  })
+
+  // 5b. attaching a file from Files tells the chat's model too
+  await step('attaching a file from Files reaches the chat’s model', 10_000, async () => {
+    await editor().getByRole('button', { name: 'Files' }).click()
+    await editor().getByRole('button', { name: 'Attach' }).first().click()
+    for (let i = 0; i < 50 && !messages.some(m => /Files attached from the Files panel.*phone-clip\.mp4/.test(m.params?.content?.[0]?.text || '')); i++) await new Promise(ok => setTimeout(ok, 100))
+    assert.ok(messages.some(m => /Files attached from the Files panel.*phone-clip\.mp4/.test(m.params?.content?.[0]?.text || '')), 'the model heard the attached file')
+    await editor().getByRole('button', { name: 'Attached' }).first().click()
+    await editor().getByRole('button', { name: 'Close files' }).click()
   })
 
   // 6. a note at the playhead: a box to type in opens there, and what is typed goes to the chat as the user's message,

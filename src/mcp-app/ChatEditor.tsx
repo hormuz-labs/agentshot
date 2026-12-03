@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
 import { Kbd } from '@/components/ui/kbd'
 import { cn, timecode } from '@/lib/utils'
+import { clearAttached, useAttached } from '@/lib/attach'
 import { voiceoverName } from '../shared/voiceover'
 import type { Anchor, Project } from '../shared/types'
 import logo from './logo.png'
@@ -29,6 +30,10 @@ export type Chat = {
   note(text: string): void
   /** Send a file the user chose into this project (AgentShot in the cloud only). */
   upload?(file: File, progress: (done: number) => void): Promise<{ folder: string; title?: string }>
+  /** Download a project file (e.g. an exported MP4 or .srt) to the user's device (AgentShot in the cloud only). */
+  download?(absPath: string): void
+  /** Who is hosting the editor (e.g. "Claude", "ChatGPT", or "The chat"). */
+  assistant?: string
   /** Ask the chat for the editor to fill the window (or back), when it can. */
   fullscreen?: { on: boolean; toggle(): void }
   /** How tall the page may be where it sits in the conversation, when the chat says. */
@@ -45,16 +50,21 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
   const [p, setP] = useState(initial)
   const [problem, setProblem] = useState('')
   const fail = (e: unknown) => setProblem(clean(e))
+  const assistant = chat.assistant || 'The chat'
+  const attached = useAttached(p.dir)
   // What the chat's model knows of the editor, given with the user's next message: what is selected (so "this" in the
-  // chat means it) and the last thing done here. The chat keeps one such note from the page, so both go each time.
-  const told = useRef<{ selected?: string; last?: string }>({})
-  const tell = (change: { selected?: string | null; last?: string }) => {
+  // chat means it), any files attached from Files, and the last thing done here. The chat keeps one such note from the
+  // page, so all of them go each time.
+  const told = useRef<{ selected?: string; attached?: string[]; last?: string }>({})
+  const tell = (change: { selected?: string | null; attached?: string[]; last?: string }) => {
     if (change.selected !== undefined) told.current.selected = change.selected ?? undefined
+    if (change.attached !== undefined) told.current.attached = change.attached
     if (change.last) told.current.last = change.last
-    const { selected, last } = told.current
+    const { selected, attached: files, last } = told.current
     chat.note([
       `The user has AgentShot's editor open beside this chat, on project "${folder}".`,
       selected ? `Selected in it now: ${selected}. When the user says "this", "here" or "that part", they mean it.` : 'Nothing is selected in it now.',
+      ...(files?.length ? [`Files attached from the Files panel for the next request: ${files.join(', ')}.`] : []),
       ...(last ? [`Last done in it: ${last}`] : []),
     ].join('\n'))
   }
@@ -93,9 +103,17 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
     if (!selection && !hadSelection.current) return
     hadSelection.current = !!selection
     tell({ selected: selection ?? null })
-    if (selection) film.setNotice(`Claude knows what you selected (${anchorLabel}). Tell it what to change in the chat, or type it here.`)
-    else film.setNotice(n => (n.startsWith('Claude knows') ? '' : n))
+    if (selection) film.setNotice(`${assistant} knows what you selected (${anchorLabel}). Tell it what to change in the chat, or type it here.`)
+    else film.setNotice(n => (n.includes('knows what you selected') ? '' : n))
   }, [selection]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hadAttached = useRef(false)
+  useEffect(() => {
+    if (!attached.length && !hadAttached.current) return
+    hadAttached.current = attached.length > 0
+    tell({ attached })
+    if (attached.length) film.setNotice(`${assistant} knows you attached ${attached.map(f => f.split('/').pop()).join(', ')}.`)
+    else film.setNotice(n => (n.includes('knows you attached') ? '' : n))
+  }, [attached]) // eslint-disable-line react-hooks/exhaustive-deps
   // another version on screen, or a cut to decide on: the face camera and framing tools close
   useEffect(() => { film.setCameraMode(null); film.setVideoEditing(false) }, [p.current, !!proposal]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -108,9 +126,11 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
     const where = a ? `At ${timecode(a.t0)}${a.t1 != null ? `–${timecode(a.t1)}` : ''}${a.box ? ', in the box I drew on the picture' : ''}` : ''
     const said = `${about ? `About my voiceover ${about}: ` : where ? `${where}: ` : ''}${text}`
     const context = `(AgentShot editor · project "${folder}" · ${onScreen === proposal ? 'the proposed cut' : 'the current version'} "${onScreen.title}"` +
-      `${a ? ` · film time ${a.t0}${a.t1 != null ? `–${a.t1}` : ''} s${a.box ? ` · box x ${a.box.x.toFixed(3)} y ${a.box.y.toFixed(3)} w ${a.box.w.toFixed(3)} h ${a.box.h.toFixed(3)} of the picture` : ''}` : ''})`
+      `${a ? ` · film time ${a.t0}${a.t1 != null ? `–${a.t1}` : ''} s${a.box ? ` · box x ${a.box.x.toFixed(3)} y ${a.box.y.toFixed(3)} w ${a.box.w.toFixed(3)} h ${a.box.h.toFixed(3)} of the picture` : ''}` : ''}` +
+      `${attached.length ? ` · attached files: ${attached.join(', ')}` : ''})`
     try { await chat.say(`${said}\n\n${context}`, still) } catch (e) { fail(e); return }
     setAnchor(undefined); setDrawing(false); setInline(false); setAbout(undefined)
+    if (attached.length) clearAttached(p.dir)
     film.setNotice('Sent to the chat.')
   }
 
@@ -172,7 +192,7 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
     <div data-compact={compact || undefined} className={cn('flex flex-col bg-panel text-fg', fs?.on ? 'h-screen' : compact ? '' : 'h-[680px]',
       // the card: no timeline or tools, the picture fills it
       compact && '[&_[data-film-tools]]:hidden [&_[data-contextual-tools]]:hidden')} style={height ? { height } : undefined}>
-      <ExportDialog dir={p.dir} open={exporting} onOpenChange={setExporting} />
+      <ExportDialog dir={p.dir} open={exporting} onOpenChange={setExporting} remote={!!chat.download} onDownload={chat.download} />
       <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-3">
         <img src={logo} alt="AgentShot" title="AgentShot" className="size-6 shrink-0 rounded-md" />
         {chat.projects
@@ -221,7 +241,7 @@ export function ChatEditor({ initial, folder, chat, mediaVersion }: { initial: P
           }}
           cameraHere
           overlays={<>
-            {footage && <FootagePanel project={p} onClose={() => setFootage(false)} onInsert={rel => { setFootage(false); film.insertFootage(rel, time) }} />}
+            {footage && <FootagePanel project={p} onClose={() => setFootage(false)} onInsert={rel => { setFootage(false); film.insertFootage(rel, time) }} onAddFiles={chat.upload ? () => picker.current?.click() : null} />}
             {projectsOpen && chat.projects && chat.openProject && <ProjectsPanel load={chat.projects} current={folder} onOpen={chat.openProject} onNew={chat.newProject} onClose={() => setProjectsOpen(false)} />}
           </>}
           extra={sending && (

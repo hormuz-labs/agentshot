@@ -84,7 +84,7 @@ function Lightbox({ project, rels, at, attached, onAt, onInsert, onClose }: {
   )
 }
 
-export function FootagePanel({ project, onInsert, onClose }: { project: Project; onInsert(rel: string): void; onClose(): void }) {
+export function FootagePanel({ project, onInsert, onClose, onAddFiles }: { project: Project; onInsert(rel: string): void; onClose(): void; onAddFiles?: (() => void) | null }) {
   const [filter, setFilter] = useState<'all' | FileKind>('all')
   const [viewing, setViewing] = useState<number | null>(null)
   const attached = useAttached(project.dir)
@@ -101,7 +101,7 @@ export function FootagePanel({ project, onInsert, onClose }: { project: Project;
         <h2 className="font-medium">Files</h2>
         <span className="text-[12px] text-faint">{rels.length} {rels.length === 1 ? 'file' : 'files'}</span>
         <span className="flex-1" />
-        <Button size="sm" variant="secondary" onClick={() => pickFiles(project.dir)}><Plus />Add files</Button>
+        {onAddFiles !== null && <Button size="sm" variant="secondary" onClick={() => (onAddFiles ? onAddFiles() : pickFiles(project.dir))}><Plus />Add files</Button>}
         <Button size="iconSm" variant="ghost" aria-label="Close files" onClick={onClose}><X /></Button>
       </div>
       <div className="flex flex-wrap gap-1" role="tablist" aria-label="Show">

@@ -10,7 +10,7 @@ import { Host, type ToolResult } from './host'
 import { makeBridge } from './bridge'
 import { MediaSource, sendThroughMcp, steadyAddress, type Address } from './media'
 import { ChatEditor, type Chat } from './ChatEditor'
-import type { EditorView, StartView } from '../shared/editor-view'
+import { mediaUrl, relOf, type EditorView, type StartView } from '../shared/editor-view'
 import { StartScreen } from './StartScreen'
 import type { ProjectList } from './ProjectsPanel'
 import { sendFile, uploadTarget, type Sent } from './upload'
@@ -89,11 +89,25 @@ async function openProject(folder: string) {
 /** a new project: the start screen, to bring files in (set by App) */
 let startNew: () => void = () => {}
 
+/** Readable name for the chat host showing the editor (Claude, ChatGPT, or generic). */
+const hostLabel = (name?: string) => (/chatgpt|openai/i.test(name || '') ? 'ChatGPT' : /claude/i.test(name || '') ? 'Claude' : 'The chat')
+
+/** Signed browser download for a project file when running against the hosted cloud server. */
+function downloadProjectFile(absPath: string) {
+  if (!view || !address) return
+  const rel = relOf(view.project.dir, absPath)
+  if (!rel) return
+  const url = `${mediaUrl(address.url, rel)}?download=1`
+  const name = rel.split('/').pop()
+  void host.openLink(url, name)
+}
+
 const chat = (ctx: Record<string, any>, frame: number): Chat => ({
   frame,
+  assistant: hostLabel(host.hostInfo?.name),
   projects: async () => (await tool('editor_projects')).structuredContent as ProjectList,
   openProject,
-  ...(view?.upload ? { newProject: () => startNew() } : {}),
+  ...(view?.upload ? { newProject: () => startNew(), download: downloadProjectFile } : {}),
   ...(view?.upload ? { upload: (file: File, progress: (done: number) => void) => send(file, progress) } : {}),
   async say(text, still) {
     const words = { type: 'text', text }

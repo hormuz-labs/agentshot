@@ -8,7 +8,7 @@ import { basename } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, McpError, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { APP_MIME, EDITOR_URI } from '../../src/shared/editor-view.ts'
+import { APP_MIME, EDITOR_URI, mediaUrl, relOf } from '../../src/shared/editor-view.ts'
 import { AccountError, type People, type Person } from './people.ts'
 import { media, rpc, upload, WorkerError, type Worker } from './worker.ts'
 import { readLink, readUpload, signLink, signUpload } from './links.ts'
@@ -24,6 +24,8 @@ const INSTRUCTIONS =
   '- Start with project_state. Know the footage before deciding: transcript, analyze_video, speakers, look.\n' +
   '- How AgentShot does each kind of work well (Reels and Shorts, talking heads, promos, titles, music, cleanup…) is in its guides: read the one that fits with read_guide before that kind of work (its description lists them).\n' +
   '- Plain cuts, trims, reordering and volume: edit_timeline. Anything else: ffmpeg, then propose_version; the user keeps it or sends it back in the editor.\n' +
+  '- Titles, lower thirds and styled word-by-word captions: create_clip (overlay: true for overlays) + insert_clip or overlay_clip. To revise a clip, call create_clip again with the same id.\n' +
+  '- Export: export_video produces a finished MP4 (with optional burned or .srt captions) and returns download links the user can click.\n' +
   '- A video the user gives as a link (or a file the chat gives a link to): add_video brings it in, as a new project or into one.\n' +
   '- A file the user attached in this chat can\'t be passed to these tools. Open the editor (open_editor) and ask them to drop it there: its start screen, or Add files in its header, sends it to their AgentShot space.'
 
@@ -67,6 +69,21 @@ const UPLOAD_START: Tool = {
 const MAX_UPLOAD = 4 * 1024 ** 3
 /** A name the worker takes (the bridge's rule). */
 const fileName = (name: unknown) => typeof name === 'string' && /^[^/\\\x00-\x1f]{1,180}$/.test(name) && !name.startsWith('.') && !name.includes(':')
+
+/** Extracts exported files inside [dir] from export_video's reply and appends signed browser download links. */
+function withExportLinks(result: Any, dir: string, mediaBase: string): Any {
+  if (result?.isError || !Array.isArray(result?.content)) return result
+  const first = result.content.find((b: Any) => b?.type === 'text' && typeof b.text === 'string')
+  if (!first) return result
+  const m = /^Exported (.+?)(?: and (.+?))?\.$/.exec(first.text.trim())
+  if (!m) return result
+  const links = [m[1], m[2]].filter((s): s is string => !!s).map(abs => {
+    const rel = relOf(dir, abs)
+    return rel ? `[Download ${basename(rel)}](${mediaUrl(mediaBase, rel)}?download=1)` : undefined
+  }).filter((s): s is string => !!s)
+  if (!links.length) return result
+  return { ...result, content: result.content.map((b: Any) => b === first ? { ...b, text: `${b.text}\n${links.join('\n')}` } : b) }
+}
 
 export function remoteMcp(o: Options) {
   const base = o.publicUrl.replace(/\/+$/, '')
@@ -206,11 +223,13 @@ export function remoteMcp(o: Options) {
       }
       // a tool call may run a while (a render); a chat gives up after a few minutes, so this does too
       const result = await onWorker(person, token, w => rpc(w, 'outside:call', [p.dir, name, args], 5 * 60_000)) as Any
+      const mediaBase = () => `${base}/media/${signLink(o.secret, { sub: person.sub, dir: p.dir, exp: Date.now() + linkMs, key: o.people.keyOf(person.sub) })}/`
       // the page's files: through links signed here for this person and project
       if (result?.structuredContent?.media === WORKER_MEDIA) {
-        result.structuredContent.media = `${base}/media/${signLink(o.secret, { sub: person.sub, dir: p.dir, exp: Date.now() + linkMs, key: o.people.keyOf(person.sub) })}/`
+        result.structuredContent.media = mediaBase()
         result.structuredContent.upload = true
       }
+      if (name === 'export_video') return withExportLinks(result, p.dir, mediaBase())
       return result
     } catch (e) {
       console.error(`${name} for ${person.sub}:`, (e as Error).message)
@@ -265,7 +284,7 @@ export function remoteMcp(o: Options) {
     await transport.handleRequest(req, res, body)
   }
 
-  async function file(req: IncomingMessage, res: ServerResponse, path: string) {
+  async function file(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { allow: 'GET, HEAD' }).end()
     const m = /^\/media\/([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\/(.+)$/.exec(path)
     const link = m && readLink(o.secret, m[1])
@@ -273,19 +292,26 @@ export function remoteMcp(o: Options) {
     let rel: string
     try { rel = decodeURIComponent(m[2]) } catch { return res.writeHead(404).end() }
     if (rel.split('/').some(s => !s || s === '..' || s.startsWith('.'))) return res.writeHead(404).end()
+    const download = query.get('download') === '1'
     const pass = ['range', 'if-range', 'if-none-match', 'if-match']
     const headers = Object.fromEntries(pass.filter(h => typeof req.headers[h] === 'string').map(h => [h, req.headers[h] as string]))
     if (link.key) o.people.know(link.sub, link.key)
     try {
       const up = await onWorker({ sub: link.sub }, undefined, async w => {
         // the page plays them: a video's light copy, as the file itself comes from the worker at about its own rate
-        // and would stutter (a download is the file itself, through editor_call)
-        const r = await media(w, link.dir, rel, headers, req.method, true)
+        // and would stutter (a download is the full original file)
+        const r = await media(w, link.dir, rel, headers, req.method, !download)
         if (r.statusCode === 401 || r.statusCode === 503) { r.resume(); throw new WorkerError(r.statusCode, r.statusCode === 401 ? 'lease moved' : 'opening the space') }
         return r
       })
       const keep = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']
-      res.writeHead(up.statusCode || 502, { ...Object.fromEntries(keep.filter(h => up.headers[h] != null).map(h => [h, String(up.headers[h])])), 'cache-control': 'private, max-age=300', 'access-control-allow-origin': '*' })
+      const safeName = basename(rel).replace(/["\\\r\n]/g, '_')
+      res.writeHead(up.statusCode || 502, {
+        ...Object.fromEntries(keep.filter(h => up.headers[h] != null).map(h => [h, String(up.headers[h])])),
+        ...(download ? { 'content-disposition': `attachment; filename="${safeName}"` } : {}),
+        'cache-control': 'private, max-age=300',
+        'access-control-allow-origin': '*',
+      })
       up.pipe(res)
       res.on('close', () => up.destroy())
       // the worker went away halfway: the player hears of it and asks again from where it was, instead of waiting
@@ -316,7 +342,8 @@ export function remoteMcp(o: Options) {
   }
 
   return async (req: IncomingMessage, res: ServerResponse) => {
-    const path = new URL(req.url || '/', 'http://x').pathname
+    const parsedUrl = new URL(req.url || '/', 'http://x')
+    const path = parsedUrl.pathname
     // what came and how it went (never a token, a link or a file name)
     if (path !== '/healthz') {
       const at = Date.now(), shown = path.startsWith('/media/') ? '/media/…' : path.startsWith('/upload/') ? '/upload/…' : path
@@ -334,7 +361,7 @@ export function remoteMcp(o: Options) {
         return json(res, 200, { resource, authorization_servers: [o.clerk.replace(/\/+$/, '')], bearer_methods_supported: ['header'], scopes_supported: ['openid', 'email', 'profile'], resource_name: 'AgentShot' }, { 'access-control-allow-origin': '*' })
       }
       if (path === '/mcp') return await mcp(req, res)
-      if (path.startsWith('/media/')) return await file(req, res, path)
+      if (path.startsWith('/media/')) return await file(req, res, path, parsedUrl.searchParams)
       if (path.startsWith('/upload/')) return await take(req, res, path)
       json(res, 404, { error: 'Not found.' })
     } catch (e) {

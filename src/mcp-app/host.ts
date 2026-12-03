@@ -17,6 +17,8 @@ export class Host {
   private handlers = new Map<string, ((params: any) => void)[]>()
   /** What the chat told the page about where it is (theme, display mode, size…), kept up to date. */
   context: Any = {}
+  /** Who the host says it is (e.g. Claude, ChatGPT), filled on connect. */
+  hostInfo?: { name: string; version: string }
 
   /** [post] sends a message to the chat (window.parent.postMessage(m, '*') in a page). */
   constructor(private post: (m: Msg) => void) {}
@@ -54,9 +56,21 @@ export class Host {
   /** The handshake: who the page is and what it can do; the chat answers with where it is. */
   async connect(appInfo: { name: string; version: string }, appCapabilities: Any) {
     const r = await this.request<{ protocolVersion: string; hostInfo: { name: string; version: string }; hostCapabilities: Any; hostContext?: Any }>('ui/initialize', { appInfo, appCapabilities, protocolVersion: PROTOCOL })
+    this.hostInfo = r.hostInfo
     this.context = r.hostContext || {}
     this.notify('ui/notifications/initialized')
     return r
+  }
+
+  /** Ask the host to open a link (e.g. a signed export download); falls back to a browser anchor if unsupported. */
+  async openLink(url: string, filename?: string) {
+    try { await this.request('ui/open-link', { url }); return } catch { /* host doesn't support ui/open-link */ }
+    const a = document.createElement('a')
+    a.href = url
+    if (filename) a.download = filename
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.click()
   }
 
   callTool(name: string, args: Any = {}) { return this.request<ToolResult>('tools/call', { name, arguments: args }) }
