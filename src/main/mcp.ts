@@ -25,7 +25,7 @@ import { serveMobileMedia } from './mobile-media'
 type Any = Record<string, any>
 type Block = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
 export type ToolResult = { content: Block[]; isError?: boolean; structuredContent?: Any }
-export type OutsideTool = { name: string; description: string; parameters: Any; _meta?: Any }
+export type OutsideTool = { name: string; title?: string; description: string; parameters: Any; annotations?: Any; _meta?: Any }
 
 /** What the server needs from the app. */
 export type Editor = {
@@ -107,8 +107,8 @@ const OWN: OutsideTool[] = [
 // keeps itself up to date with editor_view and edits with the tools the model has (edit_timeline, decide_version…).
 // The old key is what ChatGPT read before MCP Apps; it does no harm elsewhere.
 const EDITOR: OutsideTool[] = [
-  { name: 'open_editor', description: 'Show the user AgentShot\'s editor right here in the chat: the film to play, its pieces on a timeline, and the cut waiting for review to keep or send back. Use it when the user wants to see, play or review the film, or edit it by hand.',
-    parameters: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: EDITOR_URI }, 'openai/outputTemplate': EDITOR_URI } },
+  { name: 'open_editor', title: 'AI video editor', description: 'Show the user AgentShot\'s editor right here in the chat: the film to play, its pieces on a timeline, and the cut waiting for review to keep or send back. Use it when the user wants to see, play or review the film, or edit it by hand.',
+    parameters: { type: 'object', properties: {} }, annotations: { title: 'AI video editor', readOnlyHint: true }, _meta: { ui: { resourceUri: EDITOR_URI }, 'openai/outputTemplate': EDITOR_URI } },
   { name: 'editor_view', description: 'For the editor page only: the project as the page shows it.',
     parameters: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: EDITOR_URI, visibility: ['app'] } } },
   { name: 'editor_projects', description: 'For the editor page only: the user\'s projects, to switch to one or start a new one.',
@@ -193,8 +193,9 @@ const readState = (e: Editor) => { let s = guidesRead.get(e); if (!s) guidesRead
  *  comes through the bridge), so nothing that reads this computer's own files. */
 export function toolList(editor: Editor, remote = false) {
   return [...OWN.filter(t => !remote || t.name !== 'add_files'), ...guideTool(editor), ...(hasEditor(editor) ? [...EDITOR, ...(editor.preview ? [MEDIA_TOOL] : []), ...(editor.invoke ? [CALL_TOOL] : [])] : []), ...editor.tools()].map(t => ({
-    name: t.name, description: t.description,
+    name: t.name, ...(t.title ? { title: t.title } : {}), description: t.description,
     inputSchema: { ...t.parameters, type: 'object', properties: { ...(t.name === 'projects' || t.name === 'read_guide' ? {} : { project: PROJECT }), ...t.parameters.properties } },
+    ...(t.annotations ? { annotations: t.annotations } : {}),
     ...(t._meta ? { _meta: t._meta } : {}),
   }))
 }
@@ -355,7 +356,7 @@ export class OutsideAccess {
     this.kept = json
     try { writeFileSync(join(dirname(this.file), 'outside-resources.json'), json) } catch { /* the launcher then asks AgentShot itself */ }
   }
-  private resources() { return [{ uri: EDITOR_URI, name: 'AgentShot editor', mimeType: APP_MIME }] }
+  private resources() { return [{ uri: EDITOR_URI, name: 'AgentShot editor', title: 'AI video editor', mimeType: APP_MIME }] }
   private readPage() {
     // the page may load video and pictures from this server, show a clip's page from it, and reach nothing else; it
     // asks for the microphone for Voiceover
@@ -446,7 +447,7 @@ export class OutsideAccess {
     if (req.method !== 'POST') return refuse(405, 'Use POST.', { allow: 'POST' })
     const gone = new AbortController()
     const app = hasEditor(this.editor)
-    const server = new Server({ name: SERVER_NAME, version: '1' }, { capabilities: { tools: {}, ...(app ? { resources: {} } : {}) }, instructions: INSTRUCTIONS })
+    const server = new Server({ name: SERVER_NAME, title: 'AgentShot', version: '1', websiteUrl: 'https://agentshot.si', icons: [{ src: 'https://agentshot.si/icon.png', mimeType: 'image/png', sizes: ['256x256'] }] }, { capabilities: { tools: {}, ...(app ? { resources: {} } : {}) }, instructions: INSTRUCTIONS })
     const who = whoOf(req.headers)
     server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: this.tools() }))
     server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>

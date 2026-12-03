@@ -12,6 +12,7 @@ import { APP_MIME, EDITOR_URI } from '../../src/shared/editor-view.ts'
 import { AccountError, type People, type Person } from './people.ts'
 import { media, rpc, upload, WorkerError, type Worker } from './worker.ts'
 import { readLink, readUpload, signLink, signUpload } from './links.ts'
+import { ICON_ICO, ICON_PNG, ICON_SIZE } from './icon.ts'
 
 /** What a cloud worker puts where the page's files are (src/main/mcp.ts WORKER_MEDIA). */
 const WORKER_MEDIA = 'agentshot-worker-media:/'
@@ -234,12 +235,13 @@ export function remoteMcp(o: Options) {
     if (token && !person) console.error('a token Clerk didn’t know')
     if (!token || !person) return json(res, 401, { error: 'Connect AgentShot to sign in.' }, { 'www-authenticate': `Bearer resource_metadata="${metadata}"` })
     if (req.method !== 'POST') return json(res, 405, { error: 'Use POST.' }, { allow: 'POST' })
-    const server = new Server({ name: 'agentshot', version: '1' }, { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS })
+    const icons = [{ src: `${base}/icon.png`, mimeType: 'image/png', sizes: [ICON_SIZE] }]
+    const server = new Server({ name: 'agentshot', title: 'AgentShot', version: '1', websiteUrl: 'https://agentshot.si', icons }, { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS })
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       try { return { tools: await toolList(person, token) } } catch (e) { console.error(`tools/list for ${person.sub}:`, (e as Error).message); throw new McpError(-32000, e instanceof AccountError || e instanceof WorkerError ? e.message : 'AgentShot couldn’t list its tools.') }
     })
     server.setRequestHandler(CallToolRequestSchema, async r => call(person, token, r.params.name, r.params.arguments || {}) as never)
-    server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [{ uri: EDITOR_URI, name: 'AgentShot editor', mimeType: APP_MIME }] }))
+    server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [{ uri: EDITOR_URI, name: 'AgentShot editor', title: 'AI video editor', mimeType: APP_MIME, icons }] }))
     server.setRequestHandler(ReadResourceRequestSchema, async r => {
       if (r.params.uri !== EDITOR_URI) throw new McpError(-32002, `No resource ${r.params.uri}.`)
       return page()
@@ -322,6 +324,12 @@ export function remoteMcp(o: Options) {
     }
     try {
       if (path === '/healthz') return res.writeHead(200).end('ok')
+      if (path === '/icon.png' || path === '/apple-touch-icon.png') {
+        return res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' }).end(ICON_PNG)
+      }
+      if (path === '/favicon.ico') {
+        return res.writeHead(200, { 'content-type': 'image/x-icon', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' }).end(ICON_ICO)
+      }
       if (path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') {
         return json(res, 200, { resource, authorization_servers: [o.clerk.replace(/\/+$/, '')], bearer_methods_supported: ['header'], scopes_supported: ['openid', 'email', 'profile'], resource_name: 'AgentShot' }, { 'access-control-allow-origin': '*' })
       }

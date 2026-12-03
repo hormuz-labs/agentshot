@@ -39,6 +39,7 @@
  },
  {
   "name": "open_editor",
+  "title": "AI video editor",
   "description": "Show the user AgentShot's editor right here in the chat: the film to play, its pieces on a timeline, and the cut waiting for review to keep or send back. Use it when the user wants to see, play or review the film, or edit it by hand.",
   "inputSchema": {
    "type": "object",
@@ -48,6 +49,10 @@
      "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
     }
    }
+  },
+  "annotations": {
+   "title": "AI video editor",
+   "readOnlyHint": true
   },
   "_meta": {
    "ui": {
