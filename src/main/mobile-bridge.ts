@@ -11,6 +11,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { generate } from 'selfsigned'
 import { artifactPath } from './artifacts'
+import { isVideo } from './chat-previews'
 import { mobileArgs, mobileSchemas, projectArgument } from './mobile-contract'
 import { emptyAgentState, reduce, type AgentState } from '../shared/agui-state'
 import { SpaceError } from './user-space'
@@ -24,6 +25,8 @@ type Options = {
   stateFile?: string
   projectsRoot?: () => string
   onProjectSynced?: (dir: string) => Promise<void> | void
+  /** A video's light copy, to play in a chat's editor (chat-previews.ts): /media?light=1. */
+  light?: (dir: string, rel: string) => Promise<string>
   /** This computer's Headscale mesh IP, when the userspace mesh node is up. */
   meshIp?: () => string | undefined
   /** A cloud worker (pool): leased to one person at a time, each seeing only the projects they made here. */
@@ -65,6 +68,17 @@ const VERSIONED = new Set(['project:recent', 'project:open', 'project:peek', 'jo
 /** What starts new work that writes into the project (refused for a cloud lessee whose space is full). */
 const WRITES = new Set(['project:create', 'project:createMotion', 'agent:send', 'timeline:edit', 'mobile:export', 'export:run', 'clip:overlay', 'clip:save',
   'clip:insert', 'clip:move', 'clip:render', 'demo:create', 'mix:speech'])
+/** A chat's tools (outside:call) that only look: they run in a full space too, so the editor still opens there and
+ *  files can be deleted from it. Every other tool may write. */
+const OUTSIDE_READS = new Set(['projects', 'project_state', 'open_editor', 'editor_view'])
+/** The editor page's own call, carried inside outside:call's editor_call: held to the rules of the call it is. */
+const pageCall = (method: string, args: unknown[]) =>
+  method === 'outside:call' && args[1] === 'editor_call' ? String((args[2] as { method?: unknown } | undefined)?.method ?? '') : undefined
+const writes = (method: string, args: unknown[]) => {
+  if (method !== 'outside:call') return WRITES.has(method)
+  const inner = pageCall(method, args)
+  return inner === undefined ? !OUTSIDE_READS.has(String(args[1])) : WRITES.has(inner)
+}
 /** An upload nobody has sent a chunk to for this long no longer counts as work running; after [UPLOAD_GONE], it's dropped. */
 const UPLOAD_IDLE = 10 * 60_000, UPLOAD_GONE = 60 * 60_000
 const secret = () => randomBytes(32).toString('base64url')
@@ -171,13 +185,7 @@ export class MobileBridge {
     }
     return this.lease?.userId !== before
   }
-  private verifyAuth(token: string): (PairedDevice & { lessee?: string }) | undefined {
-    if (!token) return undefined
-    const dev = this.devices.get(token)
-    if (dev) {
-      if (dev.expiresAt < Date.now()) { this.devices.delete(token); this.saveState(); return undefined }
-      return dev
-    }
+  private parseLeaseToken(token: string) {
     const m = /^lease\.(\d+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token)
     if (!m) return undefined
     const expiresAt = Number(m[1])
@@ -185,23 +193,43 @@ export class MobileBridge {
     const payload = `${m[1]}.${m[2]}`
     const expected = createHmac('sha256', this.workerSecret).update(payload).digest('base64url')
     if (Buffer.byteLength(m[3]) !== Buffer.byteLength(expected) || !timingSafeEqual(Buffer.from(m[3]), Buffer.from(expected))) return undefined
-    // a cloud lease (pool:<user>) is good on a cloud worker, and only while the account says that person holds it
-    const scope = Buffer.from(m[2], 'base64url').toString('utf8')
-    if (scope.startsWith('pool:')) {
-      const lessee = scope.slice(5)
-      if (!this.options.pool || this.lease?.userId !== lessee || this.lease.until < Date.now()) return undefined
-      return { id: `lease:${m[2]}`, name: 'Cloud lessee', expiresAt: Math.min(expiresAt, this.lease.until), lessee }
+    return { expiresAt, encodedScope: m[2], scope: Buffer.from(m[2], 'base64url').toString('utf8') }
+  }
+  private verifyAuth(token: string): (PairedDevice & { lessee?: string }) | undefined {
+    if (!token) return undefined
+    const dev = this.devices.get(token)
+    if (dev) {
+      if (dev.expiresAt < Date.now()) { this.devices.delete(token); this.saveState(); return undefined }
+      return dev
     }
-    return { id: `lease:${m[2]}`, name: 'Leased client', expiresAt }
+    const parsed = this.parseLeaseToken(token)
+    if (!parsed) return undefined
+    // a cloud lease (pool:<user>) is good on a cloud worker, and only while the account says that person holds it
+    if (parsed.scope.startsWith('pool:')) {
+      const lessee = parsed.scope.slice(5)
+      if (!this.options.pool || this.lease?.userId !== lessee || this.lease.until < Date.now()) return undefined
+      return { id: `lease:${parsed.encodedScope}`, name: 'Cloud lessee', expiresAt: Math.min(parsed.expiresAt, this.lease.until), lessee }
+    }
+    return { id: `lease:${parsed.encodedScope}`, name: 'Leased client', expiresAt: parsed.expiresAt }
   }
   /** A cloud token from someone the worker doesn't know holds it yet: the lease may have just begun (the heartbeat,
-   *  every 30 s, hasn't told it). Ask the account now, at most every few seconds, and look again. */
+   *  every 30 s, hasn't told it). Ask the account now, at most every few seconds for the same token — a newly minted
+   *  token (from re-leasing after a 401) checks right away instead of waiting out the cooldown. */
   private leaseCheck?: Promise<void>
   private leaseCheckedAt = 0
+  private leaseCheckedToken?: string
   private async leaseBegun(token: string) {
-    if (!this.options.pool || !this.options.refreshLease || !token.startsWith('lease.')) return undefined
-    if (!this.leaseCheck && Date.now() - this.leaseCheckedAt > 3_000) {
+    if (!this.options.pool || !this.options.refreshLease) return undefined
+    const parsed = this.parseLeaseToken(token)
+    if (!parsed || !parsed.scope.startsWith('pool:')) return undefined
+    if (this.leaseCheck) {
+      await this.leaseCheck
+      const device = this.verifyAuth(token)
+      if (device) return device
+    }
+    if (!this.leaseCheck && (token !== this.leaseCheckedToken || Date.now() - this.leaseCheckedAt > 3_000)) {
       this.leaseCheckedAt = Date.now()
+      this.leaseCheckedToken = token
       this.leaseCheck = this.options.refreshLease().catch(() => {}).finally(() => { this.leaseCheck = undefined })
     }
     await this.leaseCheck
@@ -394,7 +422,11 @@ export class MobileBridge {
       return reply({ token, protocol: 1, fingerprint: this.fingerprint, urls: this.status().addresses, methods: Object.keys(mobileSchemas) })
     }
     const token = req.headers.authorization?.replace(/^Bearer /, '') || ''; const device = this.verifyAuth(token) ?? await this.leaseBegun(token)
-    if (!device) throw new HttpError(401, 'This phone is no longer paired with the computer. Pair it again with a new code from AgentShot → Settings → Mobile.')
+    if (!device) {
+      throw new HttpError(401, token.startsWith('lease.') || this.options.pool
+        ? 'Your AgentShot cloud session expired. Try again.'
+        : 'This phone is no longer paired with the computer. Pair it again with a new code from AgentShot → Settings → Mobile.')
+    }
     if (device.lessee) this.lastActive = Date.now()
     // leased, but the worker is still opening this person's space (it restarts into it): wait, don't reconnect
     if (device.lessee && this.options.session && this.options.session() !== device.lessee) {
@@ -431,10 +463,10 @@ export class MobileBridge {
       const body = await this.json(req); doingOf.set(req, String(body.method)); const args = mobileArgs(body.method, body.args)
       const lessee = device.lessee
       // the worker's own settings aren't a lessee's to read or change
-      if (lessee && WORKER_PRIVATE.test(body.method)) throw new HttpError(403, 'Not available on a cloud worker')
+      if (lessee && (WORKER_PRIVATE.test(body.method) || WORKER_PRIVATE.test(pageCall(body.method, args) ?? ''))) throw new HttpError(403, 'Not available on a cloud worker')
       if (projectArgument(body.method) && args.length) this.authorizeProject(args[0], lessee)
       // a full space takes nothing new: no new work that writes (an edit, a render, the agent), until there's room
-      if (lessee && WRITES.has(body.method)) this.options.quota?.ensureRoom(0)
+      if (lessee && writes(body.method, args)) this.options.quota?.ensureRoom(0)
       const result = await this.options.invoke(body.method, args)
       let value = result
       if (lessee) {
@@ -563,7 +595,10 @@ export class MobileBridge {
     }
     if (url.pathname === '/media' && (req.method === 'GET' || req.method === 'HEAD')) {
       const dir = this.authorizeProject(url.searchParams.get('project'), device.lessee)
-      await serveMobileMedia(req, res, await artifactPath(dir, url.searchParams.get('file') || '')); return
+      const rel = url.searchParams.get('file') || '', file = await artifactPath(dir, rel)
+      // to play in a chat's editor, far away: a video's light copy (the file itself for a picture or a sound)
+      const light = url.searchParams.get('light') === '1' && this.options.light && isVideo(rel) ? await this.options.light(dir, rel) : undefined
+      await serveMobileMedia(req, res, light ?? file); return
     }
     if (url.pathname === '/project/manifest' && req.method === 'GET') {
       const dir = this.authorizeProject(url.searchParams.get('project'), device.lessee)

@@ -1,0 +1,1355 @@
+[
+ {
+  "name": "projects",
+  "description": "The projects open in AgentShot now: folder name, title and folder. The last one is used when a tool is given no project.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "read_guide",
+  "description": "How AgentShot does a kind of work well, as its own editing agent does it. Read the one that fits before that kind of work, and any file it names (with file). The guides:\n- cleanup-and-repair: Making footage look and sound right: diagnosing from measurements, then fixing shake, dark or bright shots, flat contrast, colour casts, mismatched shots, noise, tilt, lens distortion, interlacing, black bars, rotation, variable frame rate, and sound (levels, hiss, hum, rumble, wind, harsh s, uneven speech, one-sided, clipped, out of sync). Read before any fix-it or clean-up request.\n- motion-design: Making motion clips (title cards, lower thirds, kinetic text, charts, explainers, end cards) with HTML + GSAP that AgentShot renders frame-exact. Read before create_clip or editing a clip.\n- music-generation: Making original music for a film with generate_music: when to generate, writing the brief from the edit (mood, BPM, length, sections that hit the cuts), checking the track and fitting it under the picture with set_mix. Read before generating or scoring music; video-editing covers the mix.\n- promos-and-montages: Music-driven films from footage or photos with little or no speech: ads and commercials, product and car promos, brand films, trailers, event, wedding and travel recaps, sports highlights, real estate tours, photo slideshows. Rating shots, structures with timings, cutting to the music, speed ramps, sound design, titles, end cards. Read before making any of these; video-editing comes first.\n- short-form: Vertical short videos for Instagram Reels, TikTok and YouTube Shorts, and cutting clips for them out of long videos (podcasts, streams, talks): picking clip-worthy moments, the hook in the first second, 9:16 reframing on the subject, word-by-word captions, pacing, loops, safe zones and export. Read before making any Reel, TikTok, Short or clip; video-editing comes first.\n- talking-head: Videos carried by speech: YouTube videos, vlogs, lessons, podcasts, interviews, testimonials, webinars and talks. Cutting fillers, pauses, false starts and repeats from the transcript; tight but natural pacing; structure (hook, chapters); hiding jump cuts with punch-ins and b-roll; several speakers; voice sound; lower thirds and chapters. Read before cutting speech; video-editing comes first.\n- tutorials: Screen recordings, software demos, product walkthroughs, courses and how-to videos: cutting waiting and mistakes, speeding up typing and loading, zooming into where the action is, keeping text readable, callouts, the webcam overlay, voice, chapters. Read before editing any screen recording or tutorial; video-editing comes first.\n- video-editing: How to edit any video well, step by step: measuring the footage first, structure and the opening seconds, choosing and ordering shots, continuity, pacing, cutting picture to music on the beat, sound and loudness, colour, stabilising, text, export and checking a render. Read before any edit beyond a single trim; talking-head, motion-design and music-generation add to it.\n- voiceover: Generated voiceover with generate_voice: narration for explainers, promos, tutorials and shorts, a line to fix a mistake, a read for a title card. Writing the script for the ear and to the picture's length, choosing a voice, timing it on the timeline, mixing it over music and the original sound. Read before generating any voice.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "enum": [
+      "cleanup-and-repair",
+      "motion-design",
+      "music-generation",
+      "promos-and-montages",
+      "short-form",
+      "talking-head",
+      "tutorials",
+      "video-editing",
+      "voiceover"
+     ]
+    },
+    "file": {
+     "type": "string",
+     "description": "a file the guide names, e.g. references/craft.md"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "open_editor",
+  "title": "AI video editor",
+  "description": "Show the user AgentShot's editor right here in the chat: the film to play, its pieces on a timeline, and the cut waiting for review to keep or send back. Use it when the user wants to see, play or review the film, or edit it by hand.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    }
+   }
+  },
+  "annotations": {
+   "title": "AI video editor",
+   "readOnlyHint": true
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://agentshot/editor.html"
+   },
+   "openai/outputTemplate": "ui://agentshot/editor.html"
+  }
+ },
+ {
+  "name": "editor_view",
+  "description": "For the editor page only: the project as the page shows it.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    }
+   }
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://agentshot/editor.html",
+    "visibility": [
+     "app"
+    ]
+   }
+  }
+ },
+ {
+  "name": "editor_projects",
+  "description": "For the editor page only: the user's projects, to switch to one or start a new one.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    }
+   }
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://agentshot/editor.html",
+    "visibility": [
+     "app"
+    ]
+   }
+  }
+ },
+ {
+  "name": "editor_media",
+  "description": "For the editor page only: a light copy of a film file, a piece at a time.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "src": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "src"
+   ]
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://agentshot/editor.html",
+    "visibility": [
+     "app"
+    ]
+   }
+  }
+ },
+ {
+  "name": "editor_call",
+  "description": "For the editor page only: one of the film panel's calls to AgentShot.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "method": {
+     "type": "string"
+    },
+    "args": {
+     "type": "array"
+    }
+   },
+   "required": [
+    "method",
+    "args"
+   ]
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://agentshot/editor.html",
+    "visibility": [
+     "app"
+    ]
+   }
+  }
+ },
+ {
+  "name": "decide_version",
+  "description": "Resolve a pending preview before changing its timeline. accept:true uses the proposed result as the editable starting point, when the user explicitly asks to revise/use it. accept:false discards the preview when requested. Check project_state first; never silently decide an ambiguous request.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "accept"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "accept": {
+     "type": "boolean"
+    }
+   }
+  }
+ },
+ {
+  "name": "sync_media",
+  "description": "Match separate screen and face-camera recordings using common audio. Returns measured offset, clock drift, overlap and confidence. Cached. Never guess alignment from file lengths. If unreliable, ask for the same word/clap time in both recordings.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "screen",
+    "camera"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "screen": {
+     "type": "string"
+    },
+    "camera": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "analyze_screen_activity",
+  "description": "Measure meaningful local changes across a complete screen recording (typing, scrolling, UI changes), rather than camera movement. Returns active intervals. Combine with narration: silence OR a static screen alone is not a reason to cut.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "media"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_video_framing",
+  "description": "Adjust a timeline video piece: fit/fill, zoom and x/y placement without changing source timing. x/y are fractions of the output viewport; positive y moves the picture downward. Live, undoable; rerender_timeline proposes the result. For a face inside its circle use set_camera_layout with framing instead.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "ids",
+    "framing"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "framing": {
+     "type": "object",
+     "properties": {
+      "fit": {
+       "anyOf": [
+        {
+         "type": "string",
+         "const": "contain"
+        },
+        {
+         "type": "string",
+         "const": "cover"
+        }
+       ]
+      },
+      "zoom": {
+       "type": "number",
+       "minimum": 0.25,
+       "maximum": 4
+      },
+      "x": {
+       "type": "number",
+       "minimum": -2,
+       "maximum": 2
+      },
+      "y": {
+       "type": "number",
+       "minimum": -2,
+       "maximum": 2
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "set_camera_layout",
+  "description": "Change the linked face-camera shape, size, position, border, crop, source framing or visibility. layout x/y move the shape in output pixels; framing x/y move the source INSIDE the shape by fractions of its width/height, zoom resizes the source. Use framing to fix a cropped head. Keeps sync and cuts, live and undoable; rerender_timeline proposes it.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "shape": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "circle"
+      },
+      {
+       "type": "string",
+       "const": "square"
+      },
+      {
+       "type": "string",
+       "const": "rectangle"
+      },
+      {
+       "type": "string",
+       "const": "rounded"
+      }
+     ]
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0
+    },
+    "width": {
+     "type": "number",
+     "minimum": 2
+    },
+    "height": {
+     "type": "number",
+     "minimum": 2
+    },
+    "border": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 12
+    },
+    "hidden": {
+     "type": "boolean"
+    },
+    "framing": {
+     "type": "object",
+     "properties": {
+      "fit": {
+       "anyOf": [
+        {
+         "type": "string",
+         "const": "contain"
+        },
+        {
+         "type": "string",
+         "const": "cover"
+        }
+       ]
+      },
+      "zoom": {
+       "type": "number",
+       "minimum": 0.25,
+       "maximum": 4
+      },
+      "x": {
+       "type": "number",
+       "minimum": -2,
+       "maximum": 2
+      },
+      "y": {
+       "type": "number",
+       "minimum": -2,
+       "maximum": 2
+      }
+     }
+    },
+    "crop": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+       ],
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "w": {
+         "type": "number",
+         "minimum": 0.01,
+         "maximum": 1
+        },
+        "h": {
+         "type": "number",
+         "minimum": 0.01,
+         "maximum": 1
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "project_state",
+  "description": "The project: versions (which one is current, which is proposed), notes with their anchors, the files the user added (what each is), and media details (duration, size, fps, audio).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    }
+   }
+  }
+ },
+ {
+  "name": "probe",
+  "description": "Read a media file's details (duration, size, fps, codec, audio) with ffprobe. Path relative to the project folder.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "path": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "analyze_video",
+  "description": "Measure a video before editing it: every shot (cut times), camera shake and motion per shot, exposure, contrast, saturation and colour cast, black and frozen frames, loudness (LUFS, peak) and silences — then a contact sheet with one frame per shot (labelled #shot and time). Deterministic and cached; call it first for any request that depends on what the footage is like.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative path; default the current version"
+    }
+   }
+  }
+ },
+ {
+  "name": "analyze_music",
+  "description": "The rhythm of music (a music file, or any video's soundtrack): tempo, how steady it is, every bar's downbeat with its loudness, where the energy lifts, drops or breaks, and the strongest hits. Every beat time is saved to a JSON file you can read. Call it before cutting picture to music, placing music under picture, or timing titles, speed ramps or transitions to the music.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "media"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative audio or video file, e.g. media/song.mp3"
+    }
+   }
+  }
+ },
+ {
+  "name": "generate_voice",
+  "description": "Say a script in a generated voice (voiceover, narration, a read line) and save it to generated/. Read the voiceover skill first. Costs the user money: only when they asked for a voice, or after ask_user. One take; split scripts over 5,000 characters. Voices: narrator (warm, clear female narrator (default)); guide (calm, friendly male voice for explainers and tutorials); anchor (deep, authoritative male voice for trailers and promos); bright (bright, upbeat female voice for ads and social); energetic (energetic young male voice for shorts and sports); soft (soft, gentle female voice for meditative or emotional pieces); storyteller (mature, textured male storyteller for documentaries); professional (firm, crisp female voice for corporate and product videos).",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "text",
+    "name"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "text": {
+     "type": "string",
+     "description": "exactly what to say"
+    },
+    "voice": {
+     "type": "string",
+     "description": "one of the voices; default narrator"
+    },
+    "style": {
+     "type": "string",
+     "description": "how to say it, e.g. \"calm and warm\", \"excited\", \"whispering\""
+    },
+    "name": {
+     "type": "string",
+     "description": "short file name, e.g. intro"
+    },
+    "provider": {
+     "type": "string",
+     "description": "only when the user asks for one of their own keys: elevenlabs, gemini or openai"
+    }
+   }
+  }
+ },
+ {
+  "name": "generate_music",
+  "description": "Make original music (a bed, a score, a sting, a jingle) to a length, optionally in timed sections that land on the film's moments, and save it to generated/. Read the music-generation skill first. Costs the user money: only when they asked for music, or after ask_user. One take.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "prompt",
+    "seconds",
+    "name"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "prompt": {
+     "type": "string",
+     "description": "genre, mood, lead instruments, BPM, key, the energy curve; never a named artist or song"
+    },
+    "seconds": {
+     "type": "number",
+     "description": "3–600"
+    },
+    "instrumental": {
+     "type": "boolean",
+     "description": "default true"
+    },
+    "sections": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "name",
+       "seconds"
+      ],
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "e.g. Intro, Build, Drop, Outro"
+       },
+       "seconds": {
+        "type": "number",
+        "description": "3–120; all sections add up to seconds"
+       },
+       "description": {
+        "type": "string"
+       },
+       "lyrics": {
+        "type": "string",
+        "description": "only when not instrumental"
+       }
+      }
+     }
+    },
+    "name": {
+     "type": "string",
+     "description": "short file name, e.g. bed"
+    },
+    "provider": {
+     "type": "string",
+     "description": "only when the user asks for one of their own keys: elevenlabs or gemini"
+    }
+   }
+  }
+ },
+ {
+  "name": "speakers",
+  "description": "Who speaks when: speaker turns (A, B, C… in order of first speaking) with talk time per speaker and, when there is a transcript, what each turn says. For podcasts, interviews and any clip with several people: cutting or cropping to the speaker, reactions, lower thirds, picking one person's answers. Pass speakers when you know how many people talk (much more accurate).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative path; default the current version"
+    },
+    "speakers": {
+     "type": "number",
+     "description": "how many people speak, if known"
+    }
+   }
+  }
+ },
+ {
+  "name": "name_speakers",
+  "description": "Name the voices speakers found (e.g. {\"A\": \"Tony Stark\", \"C\": \"Ultron\"}), once you know who is who (people addressing each other in the transcript, faces with look). The user sees the names in the transcript. Give two voices the same name when they are one person (diarization splits a person when the sound changes, most of all in films); an empty name clears one. Only name people you are sure of.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "names"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative path; default the current version"
+    },
+    "names": {
+     "type": "object",
+     "patternProperties": {
+      "^.*$": {
+       "type": "string"
+      }
+     },
+     "description": "voice letter → name"
+    }
+   }
+  }
+ },
+ {
+  "name": "find_subjects",
+  "description": "Where the subject is, per shot: faces and objects (people, cars, animals, everyday things), how big, how often seen, and for a narrower shape (9:16 by default) a crop that follows the main subject smoothly, with its ready-made ffmpeg crop filter. Use for vertical/square versions, for keeping text off faces, and for knowing who/what is where without guessing from frames.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative video; default the current version"
+    },
+    "t0": {
+     "type": "number"
+    },
+    "t1": {
+     "type": "number"
+    },
+    "aspect": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "9:16"
+      },
+      {
+       "type": "string",
+       "const": "1:1"
+      },
+      {
+       "type": "string",
+       "const": "4:5"
+      }
+     ],
+     "description": "the target shape; default 9:16"
+    }
+   }
+  }
+ },
+ {
+  "name": "note_file",
+  "description": "Write down what you learned about one of the user's files (media/…) after looking at or listening to it: what is where, with times (\"0:00–0:12 wide beach, 0:12 dog runs in, 0:31 she laughs; shaky after 0:40\"). It is kept with the file and comes back in project_state and search_footage, in this and every later conversation, so nobody has to look again. The times must be the file's own (seconds into that file), never the film's: the film's times move with every cut, the file's never do. So take them from that file itself (look, transcript or analyze_video with media: its path), not from the edited film. Replaces the earlier notes on that file; \"\" forgets them.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "path",
+    "notes"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "path": {
+     "type": "string",
+     "description": "a file in media/, e.g. media/beach.mp4"
+    },
+    "notes": {
+     "type": "string",
+     "maxLength": 800
+    }
+   }
+  }
+ },
+ {
+  "name": "search_footage",
+  "description": "Find a moment across every file in the project, with times: by what is shown (shows: \"dog\", \"two people\", \"a car\", \"laptop\": faces, people, vehicles, animals and everyday objects, plus anything in your own notes on the files) and/or by what is said (said: a word or phrase from the speech). Use it before looking at frames when the user refers to a moment (\"the bit with the dog\", \"where she says thank you\").",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "shows": {
+     "type": "string"
+    },
+    "said": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "look",
+  "description": "See frames of a video, labelled with their times: at given times, or `count` frames spread over t0–t1; `box` (0–1 fractions, x,y = top-left) zooms every frame into that region to read text or check a detail. Or see an image file in the project (`image`). Use after analyze_video, for what measurements can't tell.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative video; default the current version"
+    },
+    "times": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "maxItems": 16,
+     "description": "seconds"
+    },
+    "t0": {
+     "type": "number"
+    },
+    "t1": {
+     "type": "number"
+    },
+    "count": {
+     "type": "number",
+     "description": "frames between t0 and t1 (default 6, max 16)"
+    },
+    "box": {
+     "type": "object",
+     "required": [
+      "x",
+      "y",
+      "w",
+      "h"
+     ],
+     "properties": {
+      "x": {
+       "type": "number"
+      },
+      "y": {
+       "type": "number"
+      },
+      "w": {
+       "type": "number"
+      },
+      "h": {
+       "type": "number"
+      }
+     }
+    },
+    "image": {
+     "type": "string",
+     "description": "project-relative image to look at instead of a video"
+    }
+   }
+  }
+ },
+ {
+  "name": "ffmpeg",
+  "description": "Run the bundled ffmpeg in the project folder. Pass the arguments after \"ffmpeg\" (no shell quoting needed; -y is added). Paths are relative to the project folder; write outputs to renders/.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "args"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "args": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "e.g. [\"-i\",\"media/a.mp4\",\"-ss\",\"5\",\"-c:v\",\"libx264\",\"renders/cut.mp4\"]"
+    }
+   }
+  }
+ },
+ {
+  "name": "transcript",
+  "description": "What is said in a media file, with word timings (seconds), fillers (um, uh) included. Word starts and ends are cut points already placed in the quiet around each word: cut exactly on them, no extra room needed. Made on first use; if no speech recognition is installed the user is asked to download it. Lines are \"start–end  text\" per sentence, then each word as word@start-end. For a local edit, supply t0 AND t1: only that excerpt is transcribed, with source-file word times. Without a bounded range, the whole file must be transcribed; search alone also needs the whole file.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "media": {
+     "type": "string",
+     "description": "project-relative path; default the current version"
+    },
+    "t0": {
+     "type": "number"
+    },
+    "t1": {
+     "type": "number"
+    },
+    "search": {
+     "type": "string",
+     "description": "only sentences containing this (case-insensitive)"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_clip",
+  "description": "Make a motion clip (title card, lower third, chart, kinetic text, explainer…) from HTML + GSAP and render it. Returns the middle frame as an image so you can check the design.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "id",
+    "title",
+    "duration",
+    "html"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "id": {
+     "type": "string",
+     "description": "short kebab-case, e.g. \"title-card\"; reusing an id replaces that clip"
+    },
+    "title": {
+     "type": "string",
+     "description": "what it is, e.g. \"Opening title\""
+    },
+    "duration": {
+     "type": "number",
+     "description": "seconds"
+    },
+    "html": {
+     "type": "string",
+     "description": "body markup + <style> + <script> using gsap (see the motion-design skill)"
+    },
+    "overlay": {
+     "type": "boolean",
+     "description": "true for things laid OVER the footage (lower thirds, captions, callouts, logos): transparent background, placed with overlay_clip. false/omitted for full-frame cards placed with insert_clip."
+    }
+   }
+  }
+ },
+ {
+  "name": "render_clip",
+  "description": "Render clips/<id>/clip.html again after you edited it (read/edit tools). If the clip is in the timeline, also call rerender_timeline to propose the updated film.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "id": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "insert_clip",
+  "description": "Open a gap in the film at a time (seconds on the current timeline) and put a clip there; renders the film and proposes it (before/after). at = 0 for the start, at = the duration for the end.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "id",
+    "at",
+    "title"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "id": {
+     "type": "string"
+    },
+    "at": {
+     "type": "number"
+    },
+    "title": {
+     "type": "string",
+     "description": "the proposal title, e.g. \"Opening title added\""
+    }
+   }
+  }
+ },
+ {
+  "name": "overlay_clip",
+  "description": "Lay an overlay clip (made with overlay: true) over the film from `at` seconds, for its duration or `duration`. The film keeps its length; renders and proposes it.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "id",
+    "at",
+    "title"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "id": {
+     "type": "string"
+    },
+    "at": {
+     "type": "number"
+    },
+    "duration": {
+     "type": "number"
+    },
+    "title": {
+     "type": "string",
+     "description": "the proposal title"
+    }
+   }
+  }
+ },
+ {
+  "name": "edit_timeline",
+  "description": "Change the edit at once, without rendering: the user sees and plays it straight away and can undo it (⌘Z). Pieces are timeline.pieces in project_state (id, where it sits in the film, which part of which file). Times are seconds of the film as it is before this call, so give all of a request's edits in one call. cut {from, to} takes that span out and closes the gap; with src, from/to are times in that file (e.g. word times from its transcript) and every part of the film showing them goes. split {at} cuts a piece in two. delete {ids}. move {id, before} puts a piece before another (no before: at the end). trim {id, in, out}: the part of its file a piece shows (a clip: out = its length). level {ids, db, muted}: louder or quieter (-40…+12 dB), or silent. insert {at, src, in, out}: a file (or part of it) put into the film at that time. The edit renders when the user exports it or saves it as a version.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "edits"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "edits": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": {
+       "op": {
+        "anyOf": [
+         {
+          "type": "string",
+          "const": "cut"
+         },
+         {
+          "type": "string",
+          "const": "split"
+         },
+         {
+          "type": "string",
+          "const": "delete"
+         },
+         {
+          "type": "string",
+          "const": "move"
+         },
+         {
+          "type": "string",
+          "const": "trim"
+         },
+         {
+          "type": "string",
+          "const": "level"
+         },
+         {
+          "type": "string",
+          "const": "insert"
+         }
+        ]
+       },
+       "from": {
+        "type": "number"
+       },
+       "to": {
+        "type": "number"
+       },
+       "at": {
+        "type": "number"
+       },
+       "src": {
+        "type": "string",
+        "description": "cut: a file whose times from/to are; insert: the file to put in"
+       },
+       "id": {
+        "type": "string"
+       },
+       "ids": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "before": {
+        "type": "string"
+       },
+       "in": {
+        "type": "number"
+       },
+       "out": {
+        "type": "number"
+       },
+       "db": {
+        "type": "number"
+       },
+       "muted": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "rerender_timeline",
+  "description": "Render the current timeline (the edit) and propose it: after a clip in it changed, or to turn an edit not rendered yet (timeline.edited) into a version.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "title"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "title": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "edit_voiceover",
+  "description": "Adjust a recorded voiceover: move it (start in film seconds), trim source in/out, set volume (-40 to +12 dB), mute, or remove. Use project_state for voiceovers and voiceoverRecordings. Reuse removed takes by recording id. Changes play live, are undoable and included on export. Preserve the recorded voice.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "id": {
+     "type": "string"
+    },
+    "start": {
+     "type": "number"
+    },
+    "in": {
+     "type": "number"
+    },
+    "out": {
+     "type": "number"
+    },
+    "db": {
+     "type": "number"
+    },
+    "muted": {
+     "type": "boolean"
+    },
+    "remove": {
+     "type": "boolean"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_mix",
+  "description": "Set the film's mix: its own audio level (dB), and optional background music (an audio file already in the project, e.g. media/song.mp3) with its level and how far it dips under speech. Music loops to the film's length with a 1 s fade in and 2 s fade out. Applies at once (the user hears it and can undo from History).",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "film_db"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "film_db": {
+     "type": "number",
+     "description": "0 = as is; e.g. -3 quieter, +3 louder"
+    },
+    "music": {
+     "type": "object",
+     "required": [
+      "src",
+      "db",
+      "duck_db"
+     ],
+     "properties": {
+      "src": {
+       "type": "string",
+       "description": "project-relative audio file"
+      },
+      "db": {
+       "type": "number",
+       "description": "music level, typically -18 to -10 under speech-heavy films"
+      },
+      "duck_db": {
+       "type": "number",
+       "description": "how far the music dips while someone speaks; 8–14 is natural, 0 = no ducking"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "export_video",
+  "description": "Export the version on screen as a finished MP4 into the project's exports/ folder: a size preset (original, landscape 16:9, vertical 9:16 for Shorts/Reels/TikTok, square 1:1) captions from the transcript (burned in, or an .srt file next to it), and how loud it is.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "preset",
+    "captions"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "preset": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "original"
+      },
+      {
+       "type": "string",
+       "const": "landscape"
+      },
+      {
+       "type": "string",
+       "const": "vertical"
+      },
+      {
+       "type": "string",
+       "const": "square"
+      }
+     ]
+    },
+    "fit": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "pad"
+      },
+      {
+       "type": "string",
+       "const": "crop"
+      }
+     ],
+     "description": "other shapes: blurred fill behind the picture (pad, default) or centre crop"
+    },
+    "captions": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "none"
+      },
+      {
+       "type": "string",
+       "const": "burn"
+      },
+      {
+       "type": "string",
+       "const": "srt"
+      }
+     ]
+    },
+    "caption_color": {
+     "type": "string",
+     "description": "#rrggbb, default white; follow the user's remembered caption style"
+    },
+    "loudness": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "none"
+      },
+      {
+       "type": "string",
+       "const": "online"
+      },
+      {
+       "type": "string",
+       "const": "podcast"
+      }
+     ],
+     "description": "bring the whole film to the level a place plays at, with one change of level that cannot clip: online (YouTube, Reels, Shorts, TikTok) or podcast. Default none: the sound as mixed. Use it when the user asks for the film to be loud enough, or says where it is going."
+    }
+   }
+  }
+ },
+ {
+  "name": "export_for_editor",
+  "description": "Hand the cut to another editor (Premiere Pro, DaVinci Resolve, Final Cut Pro, or anything that reads OpenTimelineIO): a folder in the user's Movies folder with the timeline as FCPXML, Premiere XML and .otio, and every file it uses. Cuts keep their source in and out points, so the editor can still trim them; motion clips and overlays go over as rendered files, music and voiceovers on their own tracks with their levels. Use when the user wants to finish, grade or pass on the edit elsewhere; it renders nothing.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    }
+   }
+  }
+ },
+ {
+  "name": "propose_version",
+  "description": "Show a finished cut to the user as a before/after against the current version, for them to keep or send back.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "path",
+    "title"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "path": {
+     "type": "string",
+     "description": "the rendered file, relative to the project folder"
+    },
+    "title": {
+     "type": "string",
+     "description": "short, e.g. \"Ums removed\""
+    }
+   }
+  }
+ },
+ {
+  "name": "resolve_note",
+  "description": "Mark a note as handled, with a one-line reply the user sees on the note.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "id",
+    "reply"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "id": {
+     "type": "string"
+    },
+    "reply": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "seek",
+  "description": "Move the playhead (seconds) to show the user a moment.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "t"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "t": {
+     "type": "number"
+    }
+   }
+  }
+ },
+ {
+  "name": "remember",
+  "description": "Save or update one long-term memory: a preference, rule, correction or fact the user taught you that should hold in future projects.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "name",
+    "description",
+    "body"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "name": {
+     "type": "string",
+     "description": "short kebab-case slug"
+    },
+    "description": {
+     "type": "string",
+     "description": "one line, used to decide when it is relevant"
+    },
+    "body": {
+     "type": "string",
+     "description": "the fact, then **Why:** and **How to apply:**"
+    }
+   }
+  }
+ },
+ {
+  "name": "forget",
+  "description": "Delete a long-term memory that turned out to be wrong or that the user asked you to drop.",
+  "inputSchema": {
+   "type": "object",
+   "required": [
+    "name"
+   ],
+   "properties": {
+    "project": {
+     "type": "string",
+     "description": "Which open project (a name from the projects tool). Leave out for the one opened last."
+    },
+    "name": {
+     "type": "string"
+    }
+   }
+  }
+ }
+]

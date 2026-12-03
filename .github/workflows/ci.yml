@@ -15,6 +15,20 @@ on:
       - '.github/workflows/site-release.yml'
 
 jobs:
+  # Claude Code caches an installed plugin by its version: a change to plugin/ reaches people only when it goes up.
+  plugin-version:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The plugin's version goes up when the plugin changes
+        run: node scripts/check-plugin-version.mjs "origin/${{ github.base_ref }}"
+
   test:
     strategy:
       fail-fast: false
@@ -59,10 +73,10 @@ jobs:
         run: node -e "require('electron')"
       - name: End-to-end (macOS)
         if: runner.os == 'macOS'
-        run: npx electron-vite build && node test/e2e/filmstrip.e2e.mjs && node test/e2e/clips.e2e.mjs && node test/e2e/menu.e2e.mjs && node test/e2e/chatgpt.e2e.mjs
+        run: npx electron-vite build && node test/e2e/filmstrip.e2e.mjs && node test/e2e/clips.e2e.mjs && node test/e2e/menu.e2e.mjs && node test/e2e/chatgpt.e2e.mjs && node test/e2e/chat-editor.e2e.mjs
       - name: End-to-end (Linux, virtual display)
         if: runner.os == 'Linux'
-        run: npx electron-vite build && xvfb-run -a node test/e2e/filmstrip.e2e.mjs && xvfb-run -a node test/e2e/clips.e2e.mjs && xvfb-run -a node test/e2e/menu.e2e.mjs && xvfb-run -a node test/e2e/chatgpt.e2e.mjs
+        run: npx electron-vite build && xvfb-run -a node test/e2e/filmstrip.e2e.mjs && xvfb-run -a node test/e2e/clips.e2e.mjs && xvfb-run -a node test/e2e/menu.e2e.mjs && xvfb-run -a node test/e2e/chatgpt.e2e.mjs && xvfb-run -a node test/e2e/chat-editor.e2e.mjs
 
   windows-package:
     runs-on: windows-2022

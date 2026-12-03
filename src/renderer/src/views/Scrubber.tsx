@@ -216,12 +216,14 @@ export function Scrubber({ dir, revision, fps: rate, duration, time, reveal, not
         </div>, document.body)
       })()}
       {ask && range && (() => {
-        // above the selection's middle (or the note's moment), where the strip shows it now, kept inside the box
+        // above the selection's middle (or the note's moment), where the strip shows it now, kept inside the box. Drawn
+        // over the page (as the clip's actions are): the timeline sits in a scrolling column, which would cut it off
+        // above the timeline, under the picture.
         const r = root.current?.getBoundingClientRect(), b = bar.current?.getBoundingClientRect()
         if (!r || !b) return null
         const t = range.t1 != null ? (range.t0 + range.t1) / 2 : range.t0
-        const x = b.left - r.left + (t / d) * b.width, W = Math.min(320, r.width - 8)
-        return <div className="absolute bottom-full z-30 mb-2" style={{ left: Math.max(4, Math.min(r.width - W - 4, x - W / 2)), width: W }}>{ask}</div>
+        const x = b.left + (t / d) * b.width, W = Math.min(320, r.width - 8)
+        return createPortal(<div className="fixed z-[90]" style={{ left: Math.max(r.left + 4, Math.min(r.right - W - 4, x - W / 2)), bottom: innerHeight - r.top + 8, width: W }}>{ask}</div>, document.body)
       })()}
       {/* wraps onto a second row when the film is narrow, rather than spilling out of the box */}
       <div className="flex min-h-8 flex-wrap items-center gap-1 border-b border-line py-0.5 text-dim">

@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises'
 
 const epoch = randomBytes(16).toString('hex')
 const version = (s: BigIntStats) => `"${createHash('sha256').update(`${epoch}:${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`).digest('hex')}"`
-const mime: Record<string, string> = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' }
+const mime: Record<string, string> = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.srt': 'text/plain; charset=utf-8' }
 export const MAX_MEDIA_BLOCK = 4 * 1024 * 1024
 
 export function mediaRange(value: string, size: number): { start: number; end: number } | undefined {
