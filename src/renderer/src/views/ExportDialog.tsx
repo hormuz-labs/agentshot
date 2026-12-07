@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { LOUDNESS, PRESETS, type LoudnessId, type PresetId } from '../../../shared/export'
 import { CloudJobs } from './CloudJobs'
 
-export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: boolean; onOpenChange(v: boolean): void }) {
+export function ExportDialog({ dir, open, onOpenChange, remote, onDownload }: { dir: string; open: boolean; onOpenChange(v: boolean): void; remote?: boolean; onDownload?(absFile: string): void }) {
   const [preset, setPreset] = useState<PresetId>('original')
   const [fit, setFit] = useState<'pad' | 'crop'>('pad')
   const [captions, setCaptions] = useState<'none' | 'burn' | 'srt'>('none')
@@ -17,8 +17,8 @@ export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: b
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState('')
   useEffect(() => {
-    if (open) window.agentshot.tools.list().then(tools => setLargeInstalled(tools.some(t => t.id === 'whisper-large-v3' && t.installed))).catch(() => {})
-  }, [open])
+    if (open && !remote) window.agentshot.tools.list().then(tools => setLargeInstalled(tools.some(t => t.id === 'whisper-large-v3' && t.installed))).catch(() => {})
+  }, [open, remote])
   const downloadLarge = async () => {
     setDownloading(true); setDownloadError('')
     try {
@@ -28,12 +28,12 @@ export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: b
       setDownloadError(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '').slice(0, 300))
     } finally { setDownloading(false) }
   }
-  const [state, setState] = useState<'idle' | 'busy' | { file: string } | { error: string }>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | { file: string; srt?: string } | { error: string }>('idle')
   const go = async () => {
     setState('busy')
     try {
       const r = await window.agentshot.export.run(dir, { preset, fit, captions, loudness })
-      setState(r ? { file: r.file } : 'idle')
+      setState(r ? { file: r.file, ...(r.srt ? { srt: r.srt } : {}) } : 'idle')
     } catch (e) { setState({ error: String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '').slice(0, 300) }) }
   }
   const [editors, setEditors] = useState<'idle' | 'busy' | { dir: string; notes: string[] } | { error: string }>('idle')
@@ -76,6 +76,7 @@ export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: b
             <button key={k} onClick={() => setCaptions(k)} className={cn('rounded-md px-3 py-1 text-xs', captions === k ? 'bg-raised text-fg' : 'text-dim')}>{l}</button>
           ))}
         </div>
+        {!remote && <>
         <div className="mt-3 flex items-center gap-2">
           {largeInstalled ? <div className="flex items-center gap-1.5 text-xs text-ok"><Check className="size-3.5" />Whisper Large-v3 installed</div> : (
             <Button size="sm" onClick={downloadLarge} disabled={downloading || state === 'busy'}>
@@ -88,6 +89,7 @@ export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: b
         </div>
         {downloadError && <p role="alert" className="mt-2 text-xs text-bad">{downloadError}</p>}
         {captions !== 'none' && <p className="mt-2 text-xs text-dim">{largeInstalled ? 'Using Whisper Large-v3 for export captions.' : 'Using your current transcription model.'}</p>}
+        </>}
       </div>
       <div className="mb-5">
         <div className="mb-1.5 text-xs text-dim">How loud</div>
@@ -99,17 +101,25 @@ export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: b
         <p className="mt-2 text-xs text-dim">{LOUDNESS.find(l => l.id === loudness)!.hint}{loudness !== 'none' && '. The whole film is turned up or down together, never squashed.'}</p>
       </div>
       {typeof state === 'object' && 'file' in state && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs">
-          <Check className="size-3.5 text-ok" /><span className="flex-1 truncate" data-selectable>{state.file}</span>
-          <Button size="sm" variant="ghost" onClick={() => window.agentshot.export.reveal(state.file)}><FolderOpen />Show</Button>
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs">
+          <Check className="size-3.5 text-ok" />
+          <span className="min-w-0 flex-1 truncate" data-selectable>{onDownload ? state.file.split(/[\\/]/).pop() : state.file}</span>
+          {onDownload ? (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => onDownload(state.file)}><Download />Download</Button>
+              {state.srt && <Button size="sm" variant="ghost" onClick={() => onDownload(state.srt!)}><Download />.srt</Button>}
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => window.agentshot.export.reveal(state.file)}><FolderOpen />Show</Button>
+          )}
         </div>
       )}
       {typeof state === 'object' && 'error' in state && <p className="mb-3 text-xs text-bad" data-selectable>{state.error}</p>}
       <div className="flex justify-end">
         <Button variant="primary" onClick={go} disabled={state === 'busy' || (downloading && captions !== 'none')}>{state === 'busy' ? <Loader2 className="animate-spin" /> : <Upload />}Export</Button>
       </div>
-      <CloudJobs dir={dir} open={open} />
-      <div className="mt-5 border-t border-line pt-4">
+      {!remote && <CloudJobs dir={dir} open={open} />}
+      {!remote && <div className="mt-5 border-t border-line pt-4">
         <div className="mb-1 font-medium">Finish it in another editor</div>
         <p className="mb-3 text-xs text-dim">The cut for Premiere Pro, DaVinci Resolve or Final Cut Pro, with the footage it uses, so every cut can still be trimmed. Motion graphics and titles go over as video files.</p>
         {typeof editors === 'object' && 'dir' in editors && (
@@ -124,7 +134,7 @@ export function ExportDialog({ dir, open, onOpenChange }: { dir: string; open: b
         )}
         {typeof editors === 'object' && 'error' in editors && <p className="mb-3 text-xs text-bad" data-selectable>{editors.error}</p>}
         <Button onClick={handOff} disabled={editors === 'busy'}>{editors === 'busy' ? <Loader2 className="animate-spin" /> : <Waypoints />}Export for another editor</Button>
-      </div>
+      </div>}
     </Dialog>
   )
 }

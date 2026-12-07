@@ -42,7 +42,8 @@ export function recent(): RecentProject[] {
   } catch { return [] }
 }
 
-function touchRecent(p: Project) {
+/** Make [p] the project opened last in the recent list (and so the one a call naming none is about). */
+export function touchRecent(p: Project) {
   const thumb = existsSync(join(p.dir, 'thumb.jpg')) ? join(p.dir, 'thumb.jpg') : undefined
   const list = [{ id: p.id, title: p.title, dir: p.dir, createdAt: p.createdAt, openedAt: Date.now(), thumb }, ...recent().filter(r => r.dir !== p.dir).sort((a, b) => b.openedAt - a.openedAt)].slice(0, 12)
   writeFileSync(recentFile(), JSON.stringify(list, null, 1))
