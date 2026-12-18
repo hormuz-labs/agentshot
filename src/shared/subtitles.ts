@@ -9,9 +9,13 @@ const seconds = (s: string) => {
   const m = TIME.exec(s)
   return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(`0.${m[4]}`) : NaN
 }
-/** A cue's words: no styling tags ({\an8}, <i>, <v Name>), ASS line breaks as new lines. */
-const plain = (s: string) => s.replace(/\{[^}]*\}/g, '').replace(/<[^>]+>/g, '').replace(/\\[Nn]/g, '\n').replace(/\\h/g, ' ')
-  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').trim()
+function plain(s: string, format: string) {
+  // WebVTT uses angle tags only. Braces and backslashes are literal, even in a Windows path.
+  if (format !== 'vtt') s = s.replace(/\{[^}]*\}/g, '').replace(/\\[Nn]/g, '\n').replace(/\\h/g, ' ')
+  // Decode ampersands last so &amp;lt; stays &lt;.
+  return s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&').trim()
+}
 
 /** The cues of an SRT, WebVTT, SBV or ASS/SSA file, in time order. */
 export function parseSubtitles(text: string, format: string): Cue[] {
@@ -28,7 +32,7 @@ export function parseSubtitles(text: string, format: string): Cue[] {
       else if (/^dialogue\s*:/i.test(l)) {
         const f = fields || ['layer', 'start', 'end', 'style', 'name', 'marginl', 'marginr', 'marginv', 'effect', 'text']
         const parts = l.slice(l.indexOf(':') + 1).split(',') // the text is the last field and may hold commas
-        push(seconds(parts[f.indexOf('start')] || ''), seconds(parts[f.indexOf('end')] || ''), plain(parts.slice(f.length - 1).join(',')))
+        push(seconds(parts[f.indexOf('start')] || ''), seconds(parts[f.indexOf('end')] || ''), plain(parts.slice(f.length - 1).join(','), format))
       }
     }
   } else {
@@ -38,7 +42,7 @@ export function parseSubtitles(text: string, format: string): Cue[] {
       const at = lines.findIndex(l => timing.test(l))
       if (at < 0) continue // the WEBVTT header, NOTE and STYLE blocks
       const [a, b] = format === 'sbv' ? lines[at].split(',') : lines[at].split('-->')
-      push(seconds(a), seconds(b ?? ''), plain(lines.slice(at + 1).join('\n')))
+      push(seconds(a), seconds(b ?? ''), plain(lines.slice(at + 1).join('\n'), format))
     }
   }
   return cues.sort((x, y) => x.s - y.s)
