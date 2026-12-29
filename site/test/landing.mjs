@@ -138,6 +138,19 @@ const FROM = [0, 18, 26, 32, 38], NOTES = FROM.length   // where each note's sce
   await page.close()
 }
 
+// the headline stays in its own column: beside the download button on a computer, inside the page on a phone
+for (const [width, scheme] of [[320, 'light'], [390, 'light'], [768, 'light'], [901, 'light'], [1181, 'light'], [1280, 'light'], [1440, 'light'], [1920, 'light'], [1440, 'dark']]) {
+  const page = await open({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' })
+  const over = await page.evaluate(() => {
+    const h = document.querySelector('.hero h1'), text = document.createRange()
+    text.selectNodeContents(h)
+    const right = Math.max(text.getBoundingClientRect().right, h.querySelector('.cuts').getBoundingClientRect().right)
+    return Math.ceil(right - h.getBoundingClientRect().right)
+  })
+  check(over <= 0, `at ${width} wide (${scheme}) the headline runs ${over}px out of its column`)
+  await page.close()
+}
+
 // 7. a phone: nothing pushes the page sideways (the film's notes and the tabs scroll inside their own rows)
 for (const width of [320, 390]) {
   const page = await open({ viewport: { width, height: 760 }, isMobile: true, hasTouch: true })

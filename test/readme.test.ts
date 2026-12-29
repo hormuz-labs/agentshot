@@ -34,7 +34,7 @@ describe('the README', () => {
   })
   it('says what it is, then how to get it, then shows it, before the first heading', () => {
     const top = readme.slice(0, readme.indexOf('\n## '))
-    const order = ['The video editor you talk to', 'AgentShot-arm64.dmg', 'AgentShot-windows-x64-Setup.exe', 'docs/readme-film.webp'].map(x => top.indexOf(x))
+    const order = ['The video studio you talk to', 'AgentShot-arm64.dmg', 'AgentShot-windows-x64-Setup.exe', 'docs/readme-film.webp'].map(x => top.indexOf(x))
     expect(order.every(i => i >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })

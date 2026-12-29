@@ -436,7 +436,8 @@ const faqs = [
   :global(header .wrap) { width: min(1640px, 100% - 64px); }   /* the bar lines up with the film under it */
   .hero { width: min(1640px, 100% - 64px); margin-inline: auto; padding-top: clamp(20px, 4vh, 44px); }
   .hero-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 24px clamp(24px, 4vw, 72px); align-items: end; }
-  h1 { font-size: min(5.8vw, 104px); line-height: .96; letter-spacing: -.045em; white-space: nowrap; }
+  /* one line, as large as fits beside the download button: the headline is 15.4 times as wide as its type is tall */
+  h1 { font-size: min((96vw - 484px) / 15.5, 74px); line-height: 1; letter-spacing: -.045em; white-space: nowrap; }
   .cuts { color: var(--text-yellow); white-space: nowrap; }
   /* on paper the yellow can't be the ink, so it becomes the caption it stands for: black on yellow */
   :global([data-theme='light']) .cuts { padding: 0 .1em .02em; border-radius: .08em; background: var(--yellow); color: var(--on-yellow); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -627,7 +628,8 @@ const faqs = [
 
   @media (max-width: 1180px) {
     .hero-head { grid-template-columns: minmax(0, 1fr) 340px; }
-    h1 { font-size: 5vw; }
+    h1 { font-size: 4.8vw; }
+    .cuts { display: block; width: fit-content; }
     .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 900px) {
@@ -635,8 +637,7 @@ const faqs = [
     .hero { width: calc(100% - 32px); }
     .hero-head { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     :global(header .wrap) { width: calc(100% - 32px); }
-    h1 { font-size: min(15vw, 104px); white-space: normal; }
-    .cuts { display: block; width: fit-content; }
+    h1 { font-size: min(10vw, 92px); white-space: normal; }
     .hero-cta :global([data-send]), .phone-get :global([data-send]), .last-cta :global([data-send]) { width: 100%; }
     .screen { grid-template-columns: minmax(0, 1fr); gap: 12px; width: calc(100% + 32px); margin-inline: -16px; }
     .film-card { grid-row: auto; border-radius: 0; }

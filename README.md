@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <b>The video editor you talk to.</b><br>
+  <b>The video studio you talk to.</b><br>
   Drop in your footage and say what should change.<br>
   AgentShot makes the edit on your computer and shows you before and after.
 </p>

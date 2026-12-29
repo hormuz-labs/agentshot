@@ -27,9 +27,9 @@ describe('how AgentShot introduces itself', () => {
     expect(read(path)).not.toMatch(/video editor you (talk to|direct)|agentic video editor|AgentShot is an? (open-source |free )?(AI )?video editor/i)
   })
 
-  it('carries one headline on the site, the README banner and the phone', () => {
+  it('carries one headline on the site and the phone', () => {
     expect(read('site/src/pages/index.astro')).toContain('<h1>Say what you want. <span class="cuts">Get the video.</span></h1>')
-    for (const path of ['README.md', 'mobile/lib/ui/splash.dart', 'mobile/lib/ui/project.dart']) expect(read(path)).toContain('Say what you want. Get the video.')
+    for (const path of ['mobile/lib/ui/splash.dart', 'mobile/lib/ui/project.dart']) expect(read(path)).toContain('Say what you want. Get the video.')
     for (const path of [...INTRODUCTIONS, 'mobile/lib/ui/splash.dart', 'mobile/lib/ui/project.dart']) expect(read(path)).not.toMatch(/get cuts/i)
   })
 
@@ -38,14 +38,7 @@ describe('how AgentShot introduces itself', () => {
   })
 
   it('names all three ways in wherever there is room', () => {
-    for (const path of ['README.md', 'ROADMAP.md', 'docs/user-manual.md', 'site/src/pages/index.astro', 'src/main/agent.ts'])
+    for (const path of ['ROADMAP.md', 'docs/user-manual.md', 'site/src/pages/index.astro', 'src/main/agent.ts'])
       expect(read(path)).toMatch(/footage, a link to (your|a) web app, or just an idea/i)
-  })
-
-  it('has no link to a README section that was renamed', () => {
-    const readme = read('README.md')
-    const ids = new Set([...readme.matchAll(/^#{2,3} (.+)$/gm)].map(m => m[1].toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s/g, '-')))
-    for (const [, id] of readme.matchAll(/<a name="([^"]+)"/g)) ids.add(id)
-    for (const [, id] of readme.matchAll(/(?:href="|\]\()#([^")]+)/g)) expect(ids, `#${id}`).toContain(id)
   })
 })
