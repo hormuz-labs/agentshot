@@ -2,7 +2,7 @@
 
 ## Product analysis
 
-AgentShot is a local, conversation-led video editor. The start screen creates a project from a video and optionally sends
+AgentShot is a local video studio you talk to. The start screen creates a project from a video, a link or a brief, and sends
 the first direction. `ProjectView` brings together the agent conversation, video preview, timeline and proposal controls.
 Users can direct edits through text, a playhead note, a timeline range or a box on the picture. The sidebar holds projects,
 chats and assets; `@` mentions attach assets and versions. An agent proposal is compared before/after and accepted or

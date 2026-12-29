@@ -13,8 +13,8 @@
   <a href="README.md">README</a> &nbsp;·&nbsp; <a href="#1-vision">Vision</a> &nbsp;·&nbsp; <a href="#5-phases">Phases</a> &nbsp;·&nbsp; <a href="#6-business-model">Business model</a> &nbsp;·&nbsp; <a href="#7-open-questions-">Open questions</a>
 </p>
 
-> **AgentShot** is an agentic video editor.
-> Drop in a video, say what you want, and it does it. Then you leave notes right on the picture and it fixes them.
+> **AgentShot** is the video studio you talk to.
+> Bring footage, a link to your web app, or just an idea, and it edits, films or animates the video. Then you leave notes right on the picture and it fixes them.
 
 ## At a glance
 
@@ -35,7 +35,7 @@
 Most editing time is spent **watching, reacting and fixing**, not dragging clips on tracks. AgentShot makes that loop the
 whole product:
 
-**Drop a video → say what you want → watch it happen → comment on the picture → export.**
+**Bring a video, a link or an idea → say what you want → watch it happen → comment on the picture → export.**
 
 Who it's for: anyone who makes video (creators, podcasters, marketers, small teams). It is not only for professional editors, although
 pro editors can take an AgentShot rough cut into their own editor.

@@ -50,7 +50,7 @@ export function cards(root = dist) {
 
 // what a card was drawn from, kept beside the pictures so a changed headline redraws its card and nothing else does
 export const stamp = c => createHash('sha256').update(JSON.stringify([c.eyebrow, c.title, c.accent, TEMPLATE_VERSION])).digest('hex').slice(0, 16)
-const TEMPLATE_VERSION = 3
+const TEMPLATE_VERSION = 4
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 // inlined: a page set from a string may not load files from disk
@@ -71,7 +71,7 @@ export const page = c => `<!doctype html><meta charset="utf-8"><style>
 </style><body>
   <div class="brand"><img src="${icon}" alt="">AgentShot<span>${esc(c.eyebrow)}</span></div>
   <h1 id="h">${esc(c.title)}${c.accent ? `<b>${esc(c.accent)}</b>` : ''}</h1>
-  <p>The open-source video editor you talk to · <i>agentshot.si</i></p>
+  <p>The open-source video studio you talk to · <i>agentshot.si</i></p>
 <script>
   // the largest headline that fits: long comparison titles shrink, short ones stay big
   document.fonts.ready.then(() => {

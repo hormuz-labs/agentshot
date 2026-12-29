@@ -23,7 +23,7 @@ export function renderCask({ version, arm64, x64 }) {
   end
 
   name "AgentShot"
-  desc "Agentic video editor: drop in a video, say what you want, and it does the edit"
+  desc "Video studio you talk to: edits footage, films demos, makes motion graphics"
   homepage "https://github.com/hormuz-labs/agentshot"
 
   auto_updates true

@@ -56,7 +56,7 @@ void main() {
         ),
       );
       expect(find.text('Loading conversation…'), findsOneWidget);
-      expect(find.text('Give notes. Get cuts.'), findsNothing);
+      expect(find.text('Say what you want. Get the video.'), findsNothing);
       await store.open('/saved');
       await tester.pump();
       expect(store.agent('/saved').loaded, isTrue);

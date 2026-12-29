@@ -116,7 +116,7 @@ const canonical = new URL(Astro.url.pathname, 'https://agentshot.si')
 
     // a phone can't run the app: hand the link to the visitor's computer
     document.querySelectorAll<HTMLButtonElement>('[data-send]').forEach(b => b.addEventListener('click', async () => {
-      const url = 'https://agentshot.si/#get', text = 'AgentShot, the video editor you talk to. Install it on my computer.'
+      const url = 'https://agentshot.si/#get', text = 'AgentShot, the video studio you talk to. Install it on my computer.'
       const was = b.textContent
       try {
         if (navigator.share) { await navigator.share({ title: 'AgentShot', text, url }); return }

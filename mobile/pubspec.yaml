@@ -1,5 +1,5 @@
 name: agentshot_mobile
-description: Desktop-connected AgentShot video editor for Android and iOS.
+description: The phone companion to AgentShot, the video studio you talk to.
 publish_to: none
 version: 0.1.0+1
 environment:

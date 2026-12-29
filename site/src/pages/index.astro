@@ -9,8 +9,9 @@ import { OFFERS, PRICING_FAQS, PLAN_SUMMARY, STARTER_CREDITS, fmt } from '../dat
 import { GH as gh, version, page, BREW, APT, AGENT_PROMPT } from '../data/download'
 import { clips, diamond, note, play, reel, spark, wave } from '../lib/shapes'
 
-const title = 'AgentShot: the open-source AI video editor you talk to. Free.'
-const description = 'Give notes, get cuts. Say what you want, point at the frame, and keep the cut or send it back. AgentShot runs on your computer, for macOS, Windows and Linux. Free with your own model key.'
+// the title keeps “AI video editor”, which is what people search for; the page itself says “video studio” (test/positioning.test.ts)
+const title = 'AgentShot: AI video editor, product demos and motion graphics. Free.'
+const description = 'The open-source video studio you talk to. Bring footage, a link to your web app, or just an idea, and it edits, films or animates the video on your own computer. Free with your own AI key.'
 // motion examples from the gallery inside AgentShot: made by the people credited, with Claude; collected by prompt-motion.com.
 // Videos and posters stream from AgentShot's bucket (scripts/publish-motion-gallery.mjs in the app's repo).
 const media = 'https://storage.googleapis.com/manul-gallery/v1'
@@ -141,8 +142,8 @@ const faqs = [
       downloadUrl: `${gh}/releases/latest`, softwareVersion: version, license: `${gh}/blob/main/LICENSE`,
     })} />
     <script type="application/ld+json" set:html={JSON.stringify({
-      '@context': 'https://schema.org', '@type': 'VideoObject', name: 'AgentShot: give notes, get cuts',
-      description: 'A 52-second film about AgentShot, the open-source video editor you talk to: five notes, each edit shown before and after.',
+      '@context': 'https://schema.org', '@type': 'VideoObject', name: 'AgentShot: say what you want, get the video',
+      description: 'A 52-second film about AgentShot, the open-source video studio you talk to: five notes, each edit shown before and after.',
       thumbnailUrl: 'https://agentshot.si/film/notes-to-cuts.jpg', contentUrl: 'https://agentshot.si/film/notes-to-cuts.mp4', uploadDate: '2026-12-29', duration: `PT${LENGTH}S`,
     })} />
     <script type="application/ld+json" set:html={JSON.stringify({
@@ -156,8 +157,8 @@ const faqs = [
     <section class="hero" aria-label="AgentShot">
       <div class="hero-head">
         <div>
-          <h1>Give notes. <span class="cuts">Get cuts.</span></h1>
-          <p class="lede">The video editor you talk to. Say what to change, point at the frame, and keep the cut or send it back.</p>
+          <h1>Say what you want. <span class="cuts">Get the video.</span></h1>
+          <p class="lede">The video studio you talk to. Bring footage, a link to your web app, or just an idea, and it edits, films or animates the video for you.</p>
         </div>
         <div class="hero-get">
           <div class="hero-cta" data-hero-cta><Cta /></div>

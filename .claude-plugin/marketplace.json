@@ -5,7 +5,7 @@
     "url": "https://agentshot.si"
   },
   "metadata": {
-    "description": "AgentShot, the open-source video editor you talk to, as Claude plugins."
+    "description": "AgentShot, the open-source video studio you talk to, as Claude plugins."
   },
   "plugins": [
     {

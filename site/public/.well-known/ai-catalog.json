@@ -25,7 +25,7 @@
       "description": "Steps a coding agent can follow to install AgentShot on macOS (Homebrew), Windows 10/11 (Setup.exe), Debian/Ubuntu (signed apt repository) or other Linux (AppImage).",
       "representativeQueries": [
         "Install AgentShot for me",
-        "How do I install the AgentShot video editor on Ubuntu?",
+        "How do I install AgentShot on Ubuntu?",
         "Set up AgentShot with Homebrew"
       ]
     },
@@ -34,9 +34,9 @@
       "displayName": "AgentShot knowledge index (llms.txt)",
       "type": "text/markdown",
       "url": "https://agentshot.si/llms.txt",
-      "description": "What AgentShot is (a free video editor you talk to, source on GitHub, for macOS, Windows and Linux), how to install it, and links to its README, roadmap and source.",
+      "description": "What AgentShot is (a free video studio you talk to, source on GitHub, for macOS, Windows and Linux), how to install it, and links to its README, roadmap and source.",
       "representativeQueries": [
-        "What is AgentShot, the video editor you talk to?",
+        "What is AgentShot, the video studio you talk to?",
         "How do I install AgentShot on macOS, Windows or Linux?",
         "Is there a free alternative to CapCut or Premiere that edits by talking?"
       ]

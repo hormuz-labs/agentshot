@@ -234,7 +234,7 @@ class SettingsScreen extends StatelessWidget {
       applicationLegalese: '© 2026 agenthormuz@proton.me · GPL-3.0-or-later',
       children: [
         const Text(
-          'A video editor you direct by talking. Mobile companion for Android and iOS.\nagentshot.si',
+          'The video studio you talk to. Mobile companion for Android and iOS.\nagentshot.si',
         ),
       ],
     );

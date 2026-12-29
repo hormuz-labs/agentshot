@@ -45,10 +45,10 @@ for (const scheme of ['light', 'dark']) {
   // accents used as words stay readable: the facts' figures and the job tab's label
   const figs = await page.$$eval('.facts b', bs => bs.map(b => __rgb(getComputedStyle(b).color)))
   for (const f of figs) check(contrast(s.bg, f) >= 3, `a figure in ${scheme} has contrast ${contrast(s.bg, f).toFixed(1)} on the page, expected 3 or more`)
-  // in light, "Get cuts." becomes black on caption yellow instead of yellow on paper
+  // in light, "Get the video." becomes black on caption yellow instead of yellow on paper
   const cuts = await page.$eval('.cuts', e => ({ bg: __rgb(getComputedStyle(e).backgroundColor), ink: __rgb(getComputedStyle(e).color) }))
-  if (scheme === 'light') check(contrast(cuts.bg, cuts.ink) >= 7, 'in light, the hero\'s "Get cuts." is not readable on its caption')
-  else check(contrast(s.bg, cuts.ink) >= 7, 'in dark, the hero\'s "Get cuts." is not readable on the page')
+  if (scheme === 'light') check(contrast(cuts.bg, cuts.ink) >= 7, 'in light, the hero\'s "Get the video." is not readable on its caption')
+  else check(contrast(s.bg, cuts.ink) >= 7, 'in dark, the hero\'s "Get the video." is not readable on the page')
   await ctx.close()
 }
 

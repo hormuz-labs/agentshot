@@ -1,6 +1,6 @@
 # agentshot.si
 
-The website for [AgentShot](https://github.com/hormuz-labs/agentshot), the video editor you talk to. Astro, static, no framework JS.
+The website for [AgentShot](https://github.com/hormuz-labs/agentshot), the video studio you talk to. Astro, static, no framework JS.
 
 The page has one job: get the visitor to install AgentShot. So it is built around one set of buttons (`src/components/Cta.astro`): Mac, Windows and Linux, with the visitor's own system first and in yellow. On a phone, where the app can't install, they give way to one button that sends the link to the visitor's computer. A small script in `<head>` sets `html[data-os]` before first paint, so the buttons never flash in the wrong order.
 

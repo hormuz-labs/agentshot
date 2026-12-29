@@ -42,7 +42,7 @@ class Splash extends StatelessWidget {
                       if (box.maxHeight > 480) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'Give notes. Get cuts.',
+                          'Say what you want. Get the video.',
                           textAlign: TextAlign.center,
                           style: text.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
