@@ -1,13 +1,15 @@
 name: Contributor agreement
-# Every pull request says, in its description, that its author agrees to the contributor agreement in CONTRIBUTING.md.
-# This reads the description only. It runs the check from main and never checks out or runs the pull request's own
-# code, which is what makes pull_request_target safe here: a pull request can't change the check that judges it.
+# Every pull request says, in its description, that its author agrees to the Contributor License Agreement in CLA.md,
+# and only the owner's may change the licence files (.github/CODEOWNERS).
+# This reads the description and the names of the changed files. It runs the checks from main and never checks out or runs the pull request's own
+# code, which is what makes pull_request_target safe here: a pull request can't change the checks that judge it.
 on:
   pull_request_target:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   agreed:
@@ -16,10 +18,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: The author agrees to the contributor agreement
+      - name: The author agrees to the Contributor License Agreement
         # passed as environment, never written into the command: a description is text a stranger wrote
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
           AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
         run: node scripts/contributor-agreement.mjs
+
+  owner-files:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The licence files are the owner's to change
+        env:
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/owner-files.mjs

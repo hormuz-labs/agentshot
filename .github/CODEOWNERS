@@ -1,0 +1,13 @@
+# The licence, the agreement and whatever enforces them belong to the owner alone. scripts/owner-files.mjs reads this list and
+# fails anyone else's pull request that touches one of these. List a file as /path, or a folder as /path/.
+/LICENSE                                       @hormuz-labs
+/LICENSES/                                     @hormuz-labs
+/NOTICE                                        @hormuz-labs
+/CLA.md                                        @hormuz-labs
+/TRADEMARKS.md                                 @hormuz-labs
+/.github/CODEOWNERS                            @hormuz-labs
+/.github/pull_request_template.md              @hormuz-labs
+/.github/workflows/contributor-agreement.yml   @hormuz-labs
+/scripts/contributor-agreement.mjs             @hormuz-labs
+/scripts/owner-files.mjs                       @hormuz-labs
+/test/contributor-agreement.test.ts            @hormuz-labs

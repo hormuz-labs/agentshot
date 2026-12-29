@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error a plain script, run as it is by the workflow
-import { AGREEMENT, agreed } from '../scripts/contributor-agreement.mjs'
+import { AGREEMENT, LINK, agreed } from '../scripts/contributor-agreement.mjs'
+// @ts-expect-error the same
+import { changedFiles, ownerOnly, ownerPaths } from '../scripts/owner-files.mjs'
 
 const from = (body: string | null | undefined, association = 'CONTRIBUTOR', type = 'User') => agreed({ body, association, type }) as { ok: boolean; why: string }
 const ticked = `- [x] ${AGREEMENT}`
@@ -26,12 +28,16 @@ describe('the contributor agreement on a pull request', () => {
   it('takes the template’s line once ticked, and not as it comes', () => {
     expect(from(template)).toMatchObject({ ok: false, why: expect.stringContaining('not ticked') })
     expect(from(template.replace('- [ ]', '- [x]')).ok).toBe(true)
+    // in a pull request a relative link leads to a page that doesn't exist, so every link is a whole address
+    for (const [, to] of template.matchAll(/\]\(([^)]*)\)/g)) expect(to).toMatch(/^https:\/\//)
     // the template's line reads as the agreement, word for word, once its link is read as its words
-    expect(template).toContain('[contributor agreement](CONTRIBUTING.md#contributor-agreement)')
+    expect(template).toContain(`[Contributor License Agreement](${LINK})`)
   })
 
   it('is not agreed to when the line is missing, and says what to add', () => {
-    for (const body of ['', null, undefined, 'Fixes the timeline.', '- [x] I agree', `- [x] ${AGREEMENT.replace('agree to it', 'have seen it')}`]) {
+    // the line for the old terms, which let contributors keep their copyright, doesn't count for these
+    const old = '- [x] I have read the contributor agreement in CONTRIBUTING.md and agree to it for this contribution.'
+    for (const body of ['', null, undefined, old, 'Fixes the timeline.', '- [x] I agree', `- [x] ${AGREEMENT.replace('agree to it', 'have seen it')}`]) {
       const r = from(body)
       expect(r.ok, String(body)).toBe(false)
       expect(r.why).toContain(ticked)
@@ -65,6 +71,7 @@ describe('the contributor agreement on a pull request', () => {
   it('says the same sentence everywhere it is written down', () => {
     expect(read('CONTRIBUTING.md')).toContain(ticked)
     expect(read('CONTRIBUTING.md')).toContain('### Contributor agreement')
+    expect(read('CLA.md')).toContain(ticked)
   })
 
   it('runs as the workflow runs it: text from the environment, a failing exit when not agreed', () => {
@@ -92,11 +99,11 @@ describe('the workflow that runs it', () => {
     expect(workflow).not.toMatch(/ref:\s*\$\{\{\s*github\.event\.pull_request\.head/)
     expect(workflow).not.toContain('github.head_ref')
     expect(workflow).toContain('persist-credentials: false')
-    expect(workflow).toMatch(/permissions:\n  contents: read\n/)
+    expect(workflow).toMatch(/permissions:\n  contents: read\n  pull-requests: read\n\n/)
   })
   it('hands the description over as data, not as part of a command', () => {
     const run = workflow.split('\n').filter(l => /^\s*run:/.test(l))
-    expect(run).toEqual(['        run: node scripts/contributor-agreement.mjs'])
+    expect(run).toEqual(['        run: node scripts/contributor-agreement.mjs', '        run: node scripts/owner-files.mjs'])
     expect(workflow).toContain('PR_BODY: ${{ github.event.pull_request.body }}')
   })
   it('reads the same whatever line ends the checkout gave the files', () => {
@@ -107,6 +114,63 @@ describe('the workflow that runs it', () => {
   })
   it('looks again when the description is edited, which is how the box gets ticked', () => {
     expect(workflow).toMatch(/types: \[opened, edited, reopened, synchronize\]/)
+  })
+})
+
+describe('the agreement itself', () => {
+  const cla = read('CLA.md')
+  it('transfers ownership, everywhere and for good, and gives the author a licence back', () => {
+    expect(cla).toContain('You assign to the Owner all of your copyright')
+    for (const term of ['every country in the world', 'whole life of those rights', 'does not end, lapse or return to you', 'exclusive licence', 'The Owner grants you']) expect(cla).toContain(term)
+    expect(read('CONTRIBUTING.md')).not.toContain('You keep the copyright')
+  })
+  it('leaves the licence of the project as it is', () => {
+    expect(JSON.parse(read('package.json')).license).toBe('GPL-3.0-or-later')
+    expect(read('LICENSE')).toContain('GNU GENERAL PUBLIC LICENSE')
+  })
+})
+
+describe('the files only the owner changes', () => {
+  const paths = ownerPaths(read('.github/CODEOWNERS')) as string[]
+  const judge = (files: (string | [string, string])[], association = 'COLLABORATOR') =>
+    ownerOnly({ paths, association, files: files.map(f => typeof f === 'string' ? { filename: f } : { previous_filename: f[0], filename: f[1] }) }) as { ok: boolean; why: string }
+
+  it('are listed, exist, and include the check and its list', () => {
+    for (const p of paths) expect(existsSync(p), p).toBe(true)
+    for (const p of ['LICENSE', 'LICENSES/', 'NOTICE', 'CLA.md', '.github/CODEOWNERS', '.github/workflows/contributor-agreement.yml', 'scripts/owner-files.mjs', 'scripts/contributor-agreement.mjs']) expect(paths).toContain(p)
+    for (const line of read('.github/CODEOWNERS').split('\n').filter(l => l.startsWith('/'))) expect(line).toMatch(/\s@hormuz-labs$/)
+  })
+  it('refuse everyone else, collaborators included, and say which file', () => {
+    for (const who of ['COLLABORATOR', 'MEMBER', 'CONTRIBUTOR', 'NONE', '', undefined as never]) {
+      for (const p of paths) expect(judge([p.endsWith('/') ? `${p}new.txt` : p], who).ok, `${who} ${p}`).toBe(false)
+    }
+    expect(judge(['src/main/index.ts', 'NOTICE']).why).toContain('  NOTICE')
+  })
+  it('can’t be moved away, or replaced by a name that differs only in case', () => {
+    expect(judge([['LICENSE', 'docs/old-licence.txt']]).ok).toBe(false)
+    expect(judge([['docs/mine.txt', 'CLA.md']]).ok).toBe(false)
+    expect(judge(['license']).ok).toBe(false)
+  })
+  it('leave every other file, and the owner, alone', () => {
+    expect(judge(['src/main/index.ts', 'CONTRIBUTING.md', 'docs/LICENSE-notes.md', 'resources/skills/x/LICENSE', 'LICENSES.md']).ok).toBe(true)
+    expect(judge(['LICENSE', 'CLA.md'], 'OWNER').ok).toBe(true)
+  })
+  it('refuse a list they can’t read exactly', () => {
+    for (const bad of ['*.md @hormuz-labs', 'LICENSE @hormuz-labs', '/docs/** @hormuz-labs']) expect(() => ownerPaths(bad), bad).toThrow(/plain/)
+    expect(ownerPaths('# a note\r\n\r\n/A @x # why\r\n/B/ @x\r\n')).toEqual(['A', 'B/'])
+  })
+  it('are looked for in every page of a pull request’s files, and an unknown answer is a no', async () => {
+    const asked: string[] = []
+    const pages = (sizes: number[]) => async (url: string) => { asked.push(url); const n = sizes[Number(/&page=(\d+)/.exec(url)![1]) - 1] ?? 0; return { ok: true, json: async () => Array.from({ length: n }, (_, i) => ({ filename: `f${i}` })) } }
+    expect(await changedFiles({ repo: 'o/r', number: 7, token: 't', get: pages([100, 100, 3]) })).toHaveLength(203)
+    expect(asked).toHaveLength(3)
+    expect(asked[0]).toContain('/repos/o/r/pulls/7/files')
+    await expect(changedFiles({ repo: 'o/r', number: 7, token: 't', get: pages(Array(31).fill(100)) })).rejects.toThrow(/too many/)
+    await expect(changedFiles({ repo: 'o/r', number: 7, token: 't', get: async () => ({ ok: false, status: 403 }) })).rejects.toThrow(/403/)
+  })
+  it('runs as the workflow runs it: the owner passes without asking GitHub', () => {
+    const r = spawnSync(process.execPath, ['scripts/owner-files.mjs'], { env: { PATH: process.env.PATH || '', AUTHOR_ASSOCIATION: 'OWNER' }, encoding: 'utf8' })
+    expect([r.status, r.stdout.trim()]).toEqual([0, 'Opened by the repository’s owner.'])
   })
 })
 
