@@ -1,9 +1,8 @@
 ---
-import '@fontsource-variable/archivo/wdth.css'
-import '@fontsource/ibm-plex-mono/500.css'
 import '../styles/global.css'
 import Cta from '../components/Cta.astro'
 import { GH } from '../data/download'
+import fonts from '../data/fonts.json'
 import { JOBS } from '../data/jobs'
 
 interface Props {
@@ -25,6 +24,8 @@ const canonical = new URL(Astro.url.pathname, 'https://agentshot.si')
   <title>{title}</title>
   <meta name="description" content={description} />
   <meta name="theme-color" content="#0d0c11" />
+  <!-- the type comes with the first paint, so no word is drawn twice (scripts/fonts.mjs) -->
+  <link rel="stylesheet" href={fonts.css} />
   <!-- before first paint, so the page never flashes the wrong theme: the visitor's choice, else their system's -->
   <script is:inline>(() => {
     let t

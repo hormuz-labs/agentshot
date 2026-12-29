@@ -10,7 +10,7 @@ for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', {
   const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 2, isMobile: name === 'phone', hasTouch: name === 'phone' })
   page.on('pageerror', e => errors.push(`${name}: ${e.message}`))
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`) })
-  await page.goto(url, { waitUntil: 'networkidle' })
+  await page.goto(url, { waitUntil: 'load' })
   await page.waitForTimeout(1500)
   await page.screenshot({ path: `${out}/${name}-0-fold.png` })
   const demo = page.locator('#demo')

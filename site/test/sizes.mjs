@@ -5,7 +5,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || '/Applic
 const sizes = [[320,568],[360,740],[375,667],[390,844],[414,896],[430,932],[600,960],[768,1024],[820,1180],[1024,768],[1024,1366],[1180,820],[1280,800],[1366,768],[1440,900],[1680,1050],[1920,1080],[2560,1440]]
 for (const [w, h] of sizes) {
   const p = await b.newPage({ viewport: { width: w, height: h }, isMobile: w < 768, hasTouch: w < 1024 })
-  await p.goto(url, { waitUntil: 'networkidle' })
+  await p.goto(url, { waitUntil: 'load' })
   const r = await p.evaluate(() => {
     const W = document.documentElement.clientWidth, bad = []
     for (const el of document.querySelectorAll('body *')) {
@@ -23,6 +23,7 @@ for (const [w, h] of sizes) {
     return { W, scrollW: document.documentElement.scrollWidth, bad: bad.slice(0, 6), tiny }
   })
   console.log(`${w}x${h}`, r.scrollW > r.W ? `OVERFLOW ${r.scrollW}` : 'ok', r.bad.length ? r.bad.join(' | ') : '', r.tiny.length ? 'tiny:' + r.tiny.join(',') : '')
+  if (r.scrollW > r.W || r.bad.length) process.exitCode = 1
   await p.close()
 }
 await b.close()
