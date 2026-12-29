@@ -10,6 +10,21 @@ const srt = (shift: number, text = (i: number) => lines[i]) => lines.map((_, i) 
   return `${i + 1}\n${t(30 + i * 4 + shift)} --> ${t(30 + i * 4 + 3.6 + shift)}\n${text(i)}\n`
 }).join('\n')
 
+describe('WebVTT cue text', () => {
+  it('keeps a cue made entirely of braces and literal backslashes in paths', () => {
+    const vtt = 'WEBVTT\n\n00:01.000 --> 00:02.000\n{username}\n\n00:02.000 --> 00:03.000\n<v Ana>C:\\new\\home</v>'
+    expect(parseSubtitles(vtt, 'vtt')).toEqual([
+      { s: 1, e: 2, text: '{username}' },
+      { s: 2, e: 3, text: 'C:\\new\\home' },
+    ])
+  })
+
+  it('decodes character references once, after removing formatting', () => {
+    const vtt = 'WEBVTT\n\n00:01.000 --> 00:02.000\n<b>&amp;lt; &amp;gt; &amp;nbsp;</b> &lt;i&gt;'
+    expect(parseSubtitles(vtt, 'vtt')).toEqual([{ s: 1, e: 2, text: '&lt; &gt; &nbsp; <i>' }])
+  })
+})
+
 describe('do subtitles match the speech', () => {
   it('in time', () => {
     expect(matchSubtitles(parseSubtitles(srt(0), 'srt'), words)).toEqual({ match: 1, offset: 0 })
