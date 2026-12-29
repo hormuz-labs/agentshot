@@ -30,7 +30,7 @@ export interface Comparison {
 }
 
 export const AGENTSHOT_SOURCES: Source[] = [
-  { id: 'app', label: 'AgentShot: features, model choice, privacy and mobile availability', url: `${agentshot}/README.md` },
+  { id: 'app', label: 'AgentShot: features, model choice, privacy and mobile availability', url: `${agentshot}/docs/how-it-works.md` },
   { id: 'plans', label: 'AgentShot pricing: Local, optional plans and provider costs', url: 'https://agentshot.si/pricing/' },
   { id: 'walkthrough', label: 'AgentShot product-walkthrough skill: explore, storyboard, record and narrate', url: `${agentshot}/resources/skills/product-walkthrough/SKILL.md` },
   { id: 'editing', label: 'AgentShot video-editing skill: shots, speakers, subjects, beats and timeline export', url: `${agentshot}/resources/skills/video-editing/SKILL.md` },

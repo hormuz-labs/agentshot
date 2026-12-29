@@ -83,7 +83,9 @@ sudo apt update && sudo apt install manul
 ## Docs
 
 - [Install AgentShot (agent skill)](https://agentshot.si/skills/install-manul/SKILL.md): steps a coding agent can follow to install AgentShot on macOS, Windows or Linux
-- [README](https://github.com/hormuz-labs/agentshot/blob/main/README.md): what AgentShot is, features, install, and a prompt to give a coding agent so it installs AgentShot for you
+- [README](https://github.com/hormuz-labs/agentshot/blob/main/README.md): what AgentShot is, what you can ask it for, what it needs, and how to install it
+- [How it works](https://github.com/hormuz-labs/agentshot/blob/main/docs/how-it-works.md): transcript, measurements, timeline and render; what the agent can reach; the phone's private network
+- [User guide](https://github.com/hormuz-labs/agentshot/blob/main/docs/user-manual.md): every feature, step by step
 - [Roadmap](https://github.com/hormuz-labs/agentshot/blob/main/ROADMAP.md): phases, what's done, what's next (generated shots, hand-off to Premiere/Resolve/Final Cut, publishing, API & MCP)
 - [Contributing](https://github.com/hormuz-labs/agentshot/blob/main/CONTRIBUTING.md): run AgentShot from source
 

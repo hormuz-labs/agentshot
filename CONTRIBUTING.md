@@ -69,7 +69,7 @@ On macOS, `npm run dev` and `npm start` use a cached `AgentShot.app` development
 | `npm run test:e2e` | The real app, end to end (Playwright) |
 | `npm run test:e2e:mobile` | The mobile app on an Android emulator or phone, against the real desktop app (needs Flutter) |
 | `npm run smoke` | Builds, launches, screenshots each screen (set `GEMINI_API_KEY` and pass a prompt to test the agent) |
-| `node scripts/screenshot.mjs` | Takes the README screenshots of a staged project (`docs/start.png`, `chat.png`, `inline.png`, `dark.png`) |
+| `node scripts/screenshot.mjs` | Takes the README and user guide screenshots of a staged project (`docs/start.png`, `chat.png`, `inline.png`, `dark.png`) |
 | `node scripts/fetch-motion-gallery.mjs [--media]` | The motion gallery from prompt-motion.com: catalogue and posters (shipped), and with `--media` the videos from each creator's post (local only) |
 | `node scripts/publish-motion-gallery.mjs [--upload gs://manul-gallery/v1]` | Encodes the gallery videos for streaming and uploads them with the posters to the bucket the app streams from |
 | `node scripts/annotate.mjs <spec.json>` | Turns screenshots into the README's annotated images (arrows, labels, blurred areas) |
@@ -170,7 +170,8 @@ Windows-only checks; local Windows without an explicit model skips only the real
 2. **Talk first** about anything that changes an architecture decision above.
 3. **Keep it small.** One roadmap item per pull request is ideal.
 4. **Bring tests.** A change without tests isn't done. CI runs typecheck and unit tests on macOS/Linux/Windows, plus a native Windows x64 packaging/E2E/installer lane and real-model Unicode-path transcription. Clean-Windows acceptance is still a release gate.
-5. **Match the house style.** Plain, short comments that say *why*; sections separated by shade rather than lines in the UI.
+5. **Write it down where it's used.** How to use a feature goes in the [user guide](docs/user-manual.md), and how it's built in [how it works](docs/how-it-works.md). The README is for someone deciding whether to install, so it changes only when that decision does; `test/readme.test.ts` keeps it short.
+6. **Match the house style.** Plain, short comments that say *why*; sections separated by shade rather than lines in the UI.
 
 Releases (signing, Windows NSIS, Homebrew, apt) are covered in [RELEASING.md](RELEASING.md).
 

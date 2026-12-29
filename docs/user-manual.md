@@ -36,11 +36,18 @@ AgentShot needs an AI model to plan edits. Editing, transcription and analysis r
 
 Open **Settings → Keys**. Until a key is set, the start screen shows **Add an API key so AgentShot can edit (Gemini, Anthropic or OpenAI)**, and the chat shows **Add an API key to start editing**. Both open the same place.
 
-You have two ways to set it up. They are the two tabs in **Settings → Keys**.
+You have three ways to set it up: a plan you already pay for, your own API key, or AgentShot credits. Plans and API keys are under the **Your own keys** tab, credits under **AgentShot key**.
+
+**A Claude or ChatGPT plan.** Under **Your own keys**, click **Connect**:
+
+- next to **Anthropic**, then **Claude Code**, to use your Claude plan. You sign in through Claude Code, which comes with AgentShot. Then choose a **Claude Code · own billing** model in the model picker.
+- next to **OpenAI**, then **ChatGPT subscription**. You sign in in your browser. Then choose a **ChatGPT plan** model.
+
+A plan covers the editing agent and shares its limits with your other apps. AI voices, music and images still need a key or credits. AgentShot never switches from a plan to paid API use by itself. Plans work on your computer, not on cloud workers.
 
 **AgentShot key** (credits). Click **Sign in to AgentShot** and finish signing in in your browser. AgentShot picks the model for each job. New accounts start with 1,000 credits. Pro and Max plans add credits every month and unlock the Max and Ultra models. Once you are signed in, the tab shows your credits, your plan, and buttons to buy a plan, buy more credits or **Manage billing**. If someone gave you a key instead, click **Have a key? Paste it**.
 
-**Your own keys.** Click **Add** next to a provider and paste the key. Keys are stored encrypted in your system keychain. Your own keys are used before AgentShot credits.
+**Your own keys.** Click **Connect** next to a provider and paste the key. Keys are stored encrypted in your system keychain. Your own keys are used before AgentShot credits.
 
 | Provider | What it unlocks | Where to get a key |
 | --- | --- | --- |
@@ -110,6 +117,23 @@ Type in the message box and press <kbd>Enter</kbd> to send. <kbd>Shift+Enter</kb
 - **Cost.** When you use your own keys, the amount spent on AI in this project shows next to the model picker.
 - **Work details.** Each step AgentShot takes is listed in the conversation. **Show details** opens the technical detail.
 
+### Things you can say
+
+Say what you want the way you'd say it to an editor. A few that people don't always think to ask for:
+
+| You say | What you get |
+| --- | --- |
+| “keep only Ravi's answers” | it knows who is speaking, and asks you to name each voice once |
+| “name on screen when she introduces herself” | a title timed to the words |
+| “music under it, quieter when I talk” | music that dips under speech, which you hear before anything renders |
+| “sync the second camera” | the two recordings lined up by their sound |
+| “find the bit with the dog” | a search across every file, by what's seen and what's said |
+| “loud enough for YouTube” | the export brought to the level online video plays at |
+| “find me some music for this” | a track from the web, with its page and licence kept in `media/Sources.txt` |
+| “captions are always yellow” | a rule every later project follows |
+
+[How AgentShot works](how-it-works.md#what-makes-each-request-possible) says what's behind each one.
+
 ### Several chats
 
 A project can have several conversations. Start one with **New chat** (<kbd>⌘⇧N</kbd> / <kbd>Ctrl+Shift+N</kbd>), the **+** next to **Chats** in the sidebar, or the chat title at the top of the window, which also lists, switches and renames chats.
@@ -130,7 +154,7 @@ You can point at what you mean instead of describing it. The note carries the ex
 
 Notes show as marks on the timeline. Hover one to see what you asked and the reply.
 
-![A box drawn on the picture with a note, then the before and after](point.webp)
+![A box drawn around a cat's face, and the message box that opens under it with the note “punch in on his face”](inline.png)
 
 ### Stopping
 
@@ -154,6 +178,16 @@ Nothing is overwritten. Your original stays a separate version.
 ### Memory and skills
 
 Say "remember that…" (for example, "remember that captions are always yellow") and AgentShot keeps it in **Settings → Memory** for every later project. Skills say how each kind of video is made. See [Settings reference](#8-settings-reference).
+
+### Edit from Claude Code or Codex
+
+If you already work in Claude Code, the Claude app, Codex or another agent, it can edit the project you have open in AgentShot.
+
+1. Open **Settings → Keys** and switch on **Edit from Claude Code or Codex**.
+2. Click **Add to Claude Code**, **Add to the Claude app** or **Add to Codex**. For any other agent, click **Copy setup for other agents** and paste it into that agent's settings.
+3. Ask that agent for the edit. AgentShot shows who is at work, and the edit arrives as a proposal to accept or reject.
+
+Claude Code can also install it as a [plugin](../plugin/README.md). Only this computer can reach AgentShot this way, and switching it off shuts every agent out. The Claude app and Codex connect on macOS and Linux for now.
 
 ### AgentShot's browser
 
