@@ -30,7 +30,7 @@ const open = async (scheme, opts = {}) => {
   if (opts.blockStorage) await ctx.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError') } }))
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(`page error (${scheme}): ${e.message}`))
-  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.goto(base, { waitUntil: 'load' })
   return { ctx, page }
 }
 
@@ -60,7 +60,7 @@ for (const scheme of ['light', 'dark']) {
   check(s.theme === 'light' && s.bar === '#f6f3ec', `the button did not switch to light (got ${s.theme}, ${s.bar})`)
   check(s.label === 'Switch to dark theme', `after switching to light the button says "${s.label}"`)
   check(s.bg !== 'rgb(13, 12, 17)', 'the page background did not change with the theme')
-  await page.reload({ waitUntil: 'networkidle' })
+  await page.reload({ waitUntil: 'load' })
   check((await state(page)).theme === 'light', 'the pick of light did not survive a reload')
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.waitForTimeout(100)

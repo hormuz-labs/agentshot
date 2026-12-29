@@ -49,9 +49,11 @@ Editing video is thousands of small decisions made with a mouse. AgentShot keeps
 </tr>
 </table>
 
-https://github.com/user-attachments/assets/eb1ca7a5-a7a9-47b1-8897-9ec0ddba4ee7
+<p align="center">
+  <a href="https://agentshot.si/"><img src="docs/readme-film.webp" alt="Five notes and what each one does. “Cut the ums and pauses”: the pauses fall out of the sentence. “Make it vertical, add captions”: a wide shot becomes 9:16 with captions. “Zoom in on the bride”: a box on the picture, and the camera goes there. “Make it golden hour”: a grey castle turns warm. “Cut it to the beat”: travel shots, cut on the music." width="100%"></a>
+</p>
 
-<p align="center"><sub>28 seconds of AgentShot: say it, and it makes the cut. Sound on.</sub></p>
+<p align="center"><sub>Five notes, five cuts. <a href="https://agentshot.si/"><b>Watch the 52-second film with sound</b></a> on agentshot.si. Footage: <a href="https://www.youtube.com/watch?v=JiCvwiiyjOY">Dee Shanell TV</a> and <a href="https://www.youtube.com/watch?v=D3cAyFmhi_M">Isa Sung</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>, edited. They haven't endorsed AgentShot, and the message box is drawn for the film.</sub></p>
 
 ## What it makes
 

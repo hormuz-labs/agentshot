@@ -204,7 +204,7 @@
       box: true,
       steps: [
         ['Tracking your box across 4.6 s'],
-        ['ffmpeg', "-i timofey.mp4 -vf \"crop=800:450:x(t):y(t),scale=1920:1080\" v2.mp4"],
+        ['ffmpeg', "-i timofey.mp4 -vf \"crop=800:450:x(t):y(t),scale=1280:720\" v2.mp4"],
         ['Checked: face stays centred in every frame'],
       ],
       done: 'Punched in 2.4× and followed his face as he walks. Drag to compare.',
@@ -350,8 +350,8 @@
     // on a phone the notes sit under the film: bring it back, the edit happens there
     if (innerWidth <= 900) stage.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
     // start fetching the edit while the agent "works"
-    va.src = `/demo/${edit}.mp4`; va.poster = `/demo/${edit}.webp`; va.preload = 'auto'; va.load()
-    if (e.vertical) { vblur.src = `/demo/${edit}.mp4`; vblur.preload = 'auto'; vblur.load() }
+    va.src = `/demo/${edit}-2.mp4`; va.poster = `/demo/${edit}-2.webp`; va.preload = 'auto'; va.load()
+    if (e.vertical) { vblur.src = `/demo/${edit}-2.mp4`; vblur.preload = 'auto'; vblur.load() }
 
     await type(e.ask)
     const you = say(e.ask, 'you')

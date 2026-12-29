@@ -32,7 +32,7 @@ export const JOBS: Job[] = [
     description: 'Make a product demo video from your app’s URL. AgentShot tries the product, shows a storyboard, films it in your Chrome and adds the voiceover, zooms and cursor.',
     h1: 'Product demo videos,', grad: 'from just a URL.',
     intro: 'Give AgentShot your product’s address and say what the demo should show. It tries the product first, shows you a storyboard with what the voice will say at each step, then films one take in your own Chrome, where you’re already signed in. You get a narrated walkthrough with the waiting cut out and a zoom on every click.',
-    video: '/motion/robj3d3-b18fad.mp4', poster: '/motion/robj3d3-b18fad.jpg',
+    video: '/motion/robj3d3-b18fad.mp4', poster: '/motion/robj3d3-b18fad-still.jpg',
     caption: `A product film from the motion gallery, by @${ex('robj3d3-b18fad').handle}`,
     says: ['A walkthrough of app.example.com: sign up and make a first project.', 'Show how to invite a teammate, in under a minute.', 'Same demo, but vertical for LinkedIn, with captions.'],
     steps: [
@@ -56,8 +56,8 @@ export const JOBS: Job[] = [
     description: 'Remove filler words, ums, false starts and long pauses from video automatically. AgentShot cuts in the silence between words, on your own computer, for free.',
     h1: 'Cut the ums.', grad: 'Keep the person.',
     intro: 'Say “cut the ums, false starts and long pauses” and AgentShot does it from a word-level transcript made on your computer. Each cut lands in the quiet before the next word, so nothing sounds clipped, and it leaves the breath before a punchline. You hear the result before and after, and keep it or send it back.',
-    video: '/film/before-after-loop.mp4', poster: '/film/before-after.jpg',
-    caption: 'Five edits from the film about AgentShot, each before and after',
+    video: '/film/cut-the-filler.mp4', poster: '/film/cut-the-filler.jpg',
+    caption: 'From the film about AgentShot: one take, before and after. Footage: Dee Shanell TV (CC BY)',
     says: ['Cut the ums, the false starts and the long pauses.', 'Drop the second take of the intro.', 'Tighter, but keep the pause before the punchline.'],
     steps: [
       { title: 'It listens to every word', text: 'Whisper runs inside the app and times every word, fillers included, then re-times each one so cuts land on the right syllable.' },
@@ -80,7 +80,7 @@ export const JOBS: Job[] = [
     description: 'Turn a podcast, stream or talk into vertical Shorts, Reels and TikToks. AgentShot finds the best moments, keeps the speaker in frame and adds word-by-word captions.',
     h1: 'One long video.', grad: 'Three Shorts by lunch.',
     intro: 'Give AgentShot a podcast, a stream or a talk and say how many Shorts you want. It picks the moments worth clipping, reframes 16:9 to 9:16 so whoever is talking stays in frame, and burns in captions that land word by word. Each Short comes back to review and change with a note.',
-    video: '/demo/short.mp4', poster: '/demo/short.webp', tall: true,
+    video: '/demo/short-2.mp4', poster: '/demo/short-2.webp', tall: true,
     caption: 'The after, rendered by the engine AgentShot drives',
     says: ['Find the 3 best moments and make each a vertical Short with captions.', 'Make this a Reel. Captions word by word, always yellow.', 'Start on the punchline, then show the setup.'],
     steps: [
@@ -104,7 +104,7 @@ export const JOBS: Job[] = [
     description: 'Describe a launch teaser, title card or explainer and AgentShot builds it as real motion graphics, scene by scene. Start from 233 examples, each with its prompt.',
     h1: 'Motion graphics,', grad: 'from one sentence.',
     intro: 'Describe what you want, or start from one of 233 motion videos people made with Claude, each with the prompt behind it, and say what yours is about. AgentShot asks for what it needs (your words, logo and a track), shows a storyboard, then builds real motion graphics. Because each scene is built separately, a note like “the title lands late” changes one scene, not the whole film.',
-    video: '/motion/tdinh-me-815acb.mp4', poster: '/motion/tdinh-me-815acb.jpg',
+    video: '/motion/tdinh-me-815acb.mp4', poster: '/motion/tdinh-me-815acb-still.jpg',
     caption: `An example from the gallery, by @${ex('tdinh-me-815acb').handle}`,
     says: ['A 15-second launch teaser in our colours, ending on @logo.png.', `Use the “${ex('tdinh-me-815acb').title}” example, but for our product.`, 'An end card with our handle, on the beat.'],
     steps: [

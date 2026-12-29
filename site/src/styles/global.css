@@ -155,7 +155,8 @@ mark { padding: 0 .12em; background: var(--yellow); color: var(--on-yellow); bor
 :root:not([data-theme]) .theme { display: none; }   /* no script, no switching: the page stays as it is */
 :root[data-theme='light'] .theme .to-light, :root:not([data-theme='light']) .theme .to-dark { display: none; }
 @media (max-width: 860px) { .top nav .wide { display: none; } }
-@media (max-width: 560px) { .top-cta, .top nav .source-link { display: none; } .top-in { gap: 16px; } .theme { width: 44px; height: 44px; margin-left: -12px; } .top nav { gap: 0; font-size: 13.5px; } .top nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; } }
+@media (max-width: 700px) { .top-cta { display: none; } }   /* the bar runs out of room: the page's own download button is right under it */
+@media (max-width: 560px) { .top nav .source-link { display: none; } .top-in { gap: 16px; } .theme { width: 44px; height: 44px; margin-left: -12px; } .top nav { gap: 0; font-size: 13.5px; } .top nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; } }
 /* the smallest phones: the brand, two links and the theme button still share one row */
 @media (max-width: 380px) { .top-in { gap: 8px; } .brand { font-size: 18px; gap: 8px; } .top nav a { padding-inline: 7px; } .theme { margin-left: -6px; } }
 @media (max-width: 350px) { .top .brand span { display: none; } }

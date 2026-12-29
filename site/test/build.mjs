@@ -1,6 +1,7 @@
 // The built site and the scripts that feed it, checked without a browser: share cards, the example catalogue,
 // and the list sent to search engines. Run after `npm run build`.
 // node test/build.mjs
+import { build as fontCss, face } from '../scripts/fonts.mjs'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -87,6 +88,20 @@ assert.ok(ICONS.find(i => i.file === 'apple-touch-icon.png').background, 'the ho
 // the old flat-face favicon is gone, and no page still asks for it
 assert.ok(!existsSync(join(dist, 'favicon.svg')), 'the old vector favicon is still published')
 for (const file of pages) assert.ok(!readFileSync(file, 'utf8').includes('favicon.svg'), `${file} still links the old vector favicon`)
+
+// --- type ------------------------------------------------------------------------------------------------------
+// the stylesheet that carries the fonts is the one scripts/fonts.mjs makes from the installed packages, and every page asks for it
+const fonts = fontCss()
+assert.ok(existsSync(join(dist, 'fonts', fonts.name)), 'the fonts are out of date: run npm run fonts')
+assert.equal(readFileSync(join(dist, 'fonts', fonts.name), 'utf8'), fonts.css)
+assert.throws(() => face('', 'archivo-latin-wght-normal'), /no archivo/)
+for (const file of pages) assert.ok(readFileSync(file, 'utf8').includes(`href="/fonts/${fonts.name}"`), `${file} does not load the site's fonts`)
+
+// --- clips -----------------------------------------------------------------------------------------------------
+// every film, demo clip, poster and caption file a page names is published (they get new names when remade, so an old name is a broken tile)
+const named = new Set(pages.flatMap(file => readFileSync(file, 'utf8').match(/\/(?:film|demo|motion|captions)\/[\w.-]+\.(?:mp4|webp|jpg|vtt)/g) ?? []))
+assert.ok(named.size > 10, `only ${named.size} clips are named on the pages`)
+for (const file of named) assert.ok(existsSync(join(dist, file)), `${file} is on a page but not published`)
 
 // --- the list sent to search engines -----------------------------------------------------------------------------
 const body = payload('<urlset><url><loc>https://agentshot.si/</loc></url><url><loc>https://elsewhere.example/x</loc></url><url><loc>https://agentshot.si/pricing/</loc></url></urlset>')

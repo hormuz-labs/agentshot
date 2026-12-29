@@ -36,7 +36,7 @@ const open = async (opts = {}) => {
 // 1. the landing page: every way to an installer goes through its page, none straight to GitHub
 {
   const { context, page } = await open()
-  await page.goto(url, { waitUntil: 'networkidle' })
+  await page.goto(url, { waitUntil: 'load' })
   const links = await page.evaluate(() => [...document.querySelectorAll('a')].map(a => ({ href: a.getAttribute('href') || '', intel: a.dataset.intel || '', rel: a.rel })))
   const straight = links.filter(l => /github\.com\/.*\/releases\/.*download\//.test(l.href))
   check(straight.length === 0, `the landing page links straight to an installer: ${straight.map(l => l.href).join(', ')}`)

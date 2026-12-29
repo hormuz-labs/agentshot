@@ -1,6 +1,8 @@
 // The page's motion, with GSAP (ScrollTrigger, SplitText) and Lenis. Everything here is decoration on top of a page
 // that reads fine without it: with reduced motion, or if this never loads, nothing is hidden (the head script only hides
 // [data-reveal] once it knows this script will run, and takes that back after a few seconds if it doesn't).
+// The top of a page has no entrance: it is painted before this script arrives, so animating it in meant showing it,
+// taking it away and bringing it back, which looked like a flicker (test/flicker.mjs).
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
@@ -39,7 +41,6 @@ function start() {
   })
 
   document.fonts.ready.then(() => {
-    hero()
     reveal()
     fill()
     traces()
@@ -49,27 +50,6 @@ function start() {
     stickers()
     ScrollTrigger.refresh()
   })
-}
-
-/** The headline rises letter by letter out of its lines, the rest follows, the shapes spring in around it and scatter as you leave. */
-function hero() {
-  const h = document.querySelector<HTMLElement>('[data-hero]')
-  if (!h) return
-  const title = h.querySelector<HTMLElement>('h1')!
-  const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
-  SplitText.create(title, {
-    type: 'lines,words,chars', mask: 'lines', autoSplit: true,
-    onSplit: self => tl.from(self.chars, { yPercent: 118, rotation: 8, duration: 1.15, stagger: 0.024 }, 0),
-  })
-  tl.from(h.querySelectorAll('.tag, .lede, .hero-cta, .under, .ask-box'), { y: 28, opacity: 0, duration: 1, stagger: 0.08 }, 0.4)
-    .fromTo(h.querySelectorAll('.shape'), { scale: 0, opacity: 0, rotation: -70 }, { scale: 1, opacity: 1, rotation: 0, duration: 1.7, stagger: 0.09, ease: 'elastic.out(1, 0.6)' }, 0.25)
-  // The scatter says where it starts (full size, in place) rather than reading it off the shape: when this is set up the
-  // entrance above still holds every shape at scale 0, and a tween that started from that would shrink them back to
-  // nothing whenever the page returned to the top.
-  h.querySelectorAll<HTMLElement>('.shape').forEach((s, i) => gsap.fromTo(s, { x: 0, scale: 1 }, {
-    x: (i % 2 ? -1 : 1) * 140, scale: 1.2, ease: 'none', immediateRender: false,
-    scrollTrigger: { trigger: h, start: 'top top', end: 'bottom top', scrub: true },
-  }))
 }
 
 function reveal() {
@@ -103,7 +83,7 @@ function counters() {
 /** Shapes drift with the scroll, bob when idle, and lean toward the cursor. */
 function shapes() {
   document.querySelectorAll<HTMLElement>('.shape[data-depth]').forEach((s, i) => {
-    if (s.closest('[data-hero]') || s.classList.contains('slide-shape')) return
+    if (s.classList.contains('slide-shape')) return
     const d = parseFloat(s.dataset.depth || '0')
     if (!d) return
     const sec = s.closest('section, footer') || s.parentElement!

@@ -89,6 +89,6 @@ sudo apt update && sudo apt install manul
 
 ## Optional
 
-- [Website](https://agentshot.si/): live demo, kinds of film, mobile & cloud workers, comparisons, pricing, FAQ, and the 66-second film
+- [Website](https://agentshot.si/): live demo, kinds of film, mobile & cloud workers, comparisons, pricing, FAQ, and the 52-second film
 - [Source code](https://github.com/hormuz-labs/agentshot)
 - [License (GPL-3.0-or-later)](https://github.com/hormuz-labs/agentshot/blob/main/LICENSE)
