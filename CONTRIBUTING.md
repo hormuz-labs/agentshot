@@ -184,18 +184,20 @@ of its own: [TRADEMARKS.md](TRADEMARKS.md) says what may be done with AgentShot'
 
 ### Contributor agreement
 
-By sending a contribution (a pull request, a patch, a commit) you agree that:
+What you contribute becomes the property of AgentShot's owner. The [Contributor License Agreement](CLA.md) says so in full:
 
-1. it is your own work, or you have the right to submit it under these terms;
-2. it is licensed under the licence of the files it changes; and
-3. you grant Hormuz Labs a perpetual, worldwide, non-exclusive, royalty-free, irrevocable licence to use, reproduce,
-   modify, distribute and sublicense it, and to release it under other licence terms, including commercial ones.
+- you transfer the copyright in your contribution to the owner, who may publish it under any licence;
+- you may still use what you wrote, for anything; and
+- you confirm that it is your own work, or that you have named whose it is.
 
-You keep the copyright in your contribution.
+This is a summary. Where it and [CLA.md](CLA.md) differ, CLA.md is what counts.
 
-Each pull request says so in its description, with this line ticked. The template puts it there, and a check
+Each pull request says its author agrees, with this line ticked in the description. The template puts it there, and a check
 (`.github/workflows/contributor-agreement.yml`) fails until it is:
 
 ```
-- [x] I have read the contributor agreement in CONTRIBUTING.md and agree to it for this contribution.
+- [x] I have read the Contributor License Agreement in CLA.md. I agree to it and transfer ownership of this contribution to the owner of AgentShot.
 ```
+
+Only the owner changes the licence, the notices, the agreement and the files that enforce them. They are listed in
+[`.github/CODEOWNERS`](.github/CODEOWNERS), and the same check fails anyone else's pull request that touches one.

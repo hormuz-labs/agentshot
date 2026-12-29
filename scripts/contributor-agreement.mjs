@@ -1,12 +1,15 @@
-// Says whether a pull request carries its author's agreement to the contributor agreement (CONTRIBUTING.md): the
+// Says whether a pull request carries its author's agreement to the Contributor License Agreement (CLA.md): the
 // sentence below, ticked, in the pull request's description. The description and its history stay on GitHub, which is
 // the record that they agreed. Run by .github/workflows/contributor-agreement.yml on every pull request.
 
 import { realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-/** What a contributor ticks. The pull request template carries it, with "contributor agreement" as a link. */
-export const AGREEMENT = 'I have read the contributor agreement in CONTRIBUTING.md and agree to it for this contribution.'
+/** What a contributor ticks. The pull request template carries it, with the agreement's name as a link to it on main. */
+export const AGREEMENT = 'I have read the Contributor License Agreement in CLA.md. I agree to it and transfer ownership of this contribution to the owner of AgentShot.'
+
+/** Where the agreement is, in full: a pull request's page has no folder for a short link to start from. */
+export const LINK = 'https://github.com/hormuz-labs/agentshot/blob/main/CLA.md'
 
 const plain = text => text
   .replace(/<!--[\s\S]*?-->/g, '')                 // a commented-out line was not said
@@ -28,14 +31,14 @@ export function agreed({ body, association, type }) {
   for (const line of plain(body || '').split(/\r?\n/)) {
     const box = /^\s*[-*+]\s*\[([ xX])\]\s*(.*)$/.exec(line)
     if (!box || box[2].replace(/\s+/g, ' ').trim().toLowerCase() !== want) continue
-    if (box[1] !== ' ') return { ok: true, why: 'The contributor agreement is ticked.' }
+    if (box[1] !== ' ') return { ok: true, why: 'The Contributor License Agreement is ticked.' }
     unticked = true
   }
   return {
     ok: false,
     why: unticked
-      ? 'The contributor agreement is in the description but not ticked. Read it in CONTRIBUTING.md, then tick the box: change "- [ ]" to "- [x]".'
-      : `This pull request doesn't say its author agrees to the contributor agreement. Read it in CONTRIBUTING.md, then add this line to the description:\n\n- [x] ${AGREEMENT}`,
+      ? `The Contributor License Agreement is in the description but not ticked. Read it at ${LINK}, then tick the box: change "- [ ]" to "- [x]".`
+      : `This pull request doesn't say its author agrees to the Contributor License Agreement. Read it at ${LINK}, then add this line to the description:\n\n- [x] ${AGREEMENT}`,
   }
 }
 

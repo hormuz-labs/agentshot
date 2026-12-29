@@ -2,4 +2,4 @@
 
 
 
-- [ ] I have read the [contributor agreement](CONTRIBUTING.md#contributor-agreement) in CONTRIBUTING.md and agree to it for this contribution.
+- [ ] I have read the [Contributor License Agreement](https://github.com/hormuz-labs/agentshot/blob/main/CLA.md) in CLA.md. I agree to it and transfer ownership of this contribution to the owner of AgentShot.
