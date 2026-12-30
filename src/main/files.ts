@@ -227,7 +227,15 @@ async function unzip(zip: string, dest: string): Promise<string[]> {
 export async function copyIn(projectDir: string, src: string): Promise<string[]> {
   const media = join(projectDir, 'media')
   await mkdir(media, { recursive: true })
-  if ((await lstat(src)).isDirectory()) {
+  
+  let stats: Awaited<ReturnType<typeof lstat>>
+  try {
+    stats = await lstat(src)
+  } catch (err) {
+    throw new Error(`Source path is inaccessible or does not exist: ${src}`)
+  }
+
+  if (stats.isDirectory()) {
     const files = await walk(src)
     if (files.length > MAX_FILES) throw new Error(`${basename(src)} holds more than ${MAX_FILES} files; add the ones the edit needs.`)
     const root = freeName(media, basename(src), false)
