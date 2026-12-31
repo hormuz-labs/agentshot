@@ -1,6 +1,6 @@
 // Per-user settings in <userData>/config.json (paths the user chose or AgentShot discovered, preferences).
 import { app } from 'electron'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserMode, SpeechPerformance, WhisperConfig } from '../shared/types'
 
@@ -27,17 +27,46 @@ export type Config = {
 }
 
 const file = () => join(app.getPath('userData'), 'config.json')
+const backup = () => join(app.getPath('userData'), 'config.json.bak')
+const temp = () => join(app.getPath('userData'), `config.json.${process.pid}.${Date.now()}.tmp`)
+
+/** Parse a config file and reject anything that is not a plain JSON object. */
+function readValid(path: string): Config | null {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Config : null
+  } catch {
+    return null
+  }
+}
+
 let cache: Config | null = null
 
 export function getConfig(): Config {
   if (!cache) {
-    try { cache = JSON.parse(readFileSync(file(), 'utf8')) as Config } catch { cache = {} }
+    // A truncated write or full disk can leave invalid JSON in config.json.
+    // Recover the last known-good snapshot instead of silently dropping all settings.
+    cache = readValid(file()) ?? readValid(backup()) ?? {}
   }
   return cache
 }
 
-export function setConfig(patch: Partial<Config>) {
-  cache = { ...getConfig(), ...patch }
-  writeFileSync(file(), JSON.stringify(cache, null, 1))
-  return cache
+export function setConfig(patch: Partial<Config>): Config {
+  const next: Config = { ...getConfig(), ...patch }
+  const target = file()
+  const bak = backup()
+  const previousValid = readValid(target) !== null ? readFileSync(target, 'utf8') : null
+  const scratch = temp()
+  try {
+    writeFileSync(scratch, JSON.stringify(next, null, 1))
+    if (previousValid !== null) writeFileSync(bak, previousValid)
+    renameSync(scratch, target)
+  } catch (error) {
+    // Never leave a partial temp file behind; the previous config.json and its
+    // backup stay intact on disk so the next launch still has valid settings.
+    try { unlinkSync(scratch) } catch { /* already gone */ }
+    throw error
+  }
+  cache = next
+  return next
 }
