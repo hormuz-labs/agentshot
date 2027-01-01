@@ -20,7 +20,7 @@ const causes: [RegExp, string][] = [
   [/invalid data found|moov atom|could not find codec|unknown format|invalid argument|ffprobe|demux|corrupt/i, 'This file can’t be read: it may be damaged, still downloading, or in a format AgentShot can’t open. Try exporting it again as MP4.'],
   [/incorrect api key|invalid[_ -]?api[_ -]?key|invalid x-api-key|\b401\b|unauthori[sz]ed|authentication/i, 'The AI service turned down the key on the computer. Check it in Settings → Keys.'],
   [/insufficient[_ ]?(quota|credit|balance)|billing|payment required|\b402\b|out of credits/i, 'The AI account is out of credit. Top up, or use another key in Settings → Keys.'],
-  [/rate[_ ]?limit|too many requests|\b429\b|overloaded|\b529\b/i, 'The AI service is busy right now. Wait a minute, then try again.'],
+  [/rate[_ ]?limit|too many requests|\b429\b|overloaded|\b529\b|\b503\b.*\bunavailable\b|high demand|at capacity/i, 'The AI service is busy right now. Wait a minute, then try again, or switch to another model in Settings → Keys.'],
   [/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|ENETUNREACH|fetch failed|network|socket hang up|timed? ?out/i, 'The computer couldn’t reach the service it needed. Check its internet connection, then try again.'],
   [/context length|too long|maximum context|token limit/i, 'That’s more than the model can take in at once. Start a new conversation, or ask about a shorter part.'],
   [/\b5\d\d\b|internal server error|bad gateway|service unavailable/i, 'The AI service had a problem on its side. Try again in a moment.'],

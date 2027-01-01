@@ -12,6 +12,7 @@ describe('what went wrong, in words a person can act on', () => {
       [new Error('ffprobe exited with code 1: moov atom not found'), /can’t be read/],
       [new Error('401 {"error":{"message":"Incorrect API key provided: sk-…"}}'), /turned down the key/],
       [new Error('429 Rate limit reached for gpt'), /busy right now/],
+      [new Error('503 UNAVAILABLE: This model is currently experiencing high demand'), /switch to another model/],
       [new Error('402 insufficient_quota'), /out of credit/],
       [new TypeError('fetch failed'), /couldn’t reach the service/],
       [errno('ECONNREFUSED', 'connect ECONNREFUSED 127.0.0.1:443'), /couldn’t reach the service/],
@@ -37,7 +38,7 @@ describe('what went wrong, in words a person can act on', () => {
   })
 
   it('tells the phone what didn’t happen, and why', () => {
-    expect(forPhone('agent:send', new Error('429 overloaded'))).toBe('Couldn’t send your note. The AI service is busy right now. Wait a minute, then try again.')
+    expect(forPhone('agent:send', new Error('429 overloaded'))).toBe('Couldn’t send your note. The AI service is busy right now. Wait a minute, then try again, or switch to another model in Settings → Keys.')
     expect(forPhone('upload', errno('ENOSPC', 'no space'))).toMatch(/^Couldn’t add the file\. The computer’s disk is full/)
     expect(forPhone('something:else', new Error('Open a project first.'))).toBe('Open a project first.')
     expect(forPhone(undefined, new TypeError('x is not a function'))).toMatch(/^Something went wrong/)
