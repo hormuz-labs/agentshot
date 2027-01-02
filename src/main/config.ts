@@ -36,8 +36,13 @@ export function getConfig(): Config {
   return cache
 }
 
-export function setConfig(patch: Partial<Config>) {
+export function setConfig(patch: Partial<Config>): Config {
   cache = { ...getConfig(), ...patch }
-  writeFileSync(file(), JSON.stringify(cache, null, 1))
+  try {
+    writeFileSync(file(), JSON.stringify(cache, null, 1))
+  } catch (err) {
+    console.error('AgentShot: Failed to write config.json. Changes may not persist.', err)
+    // Optional: You could add an IPC call here to show a toast notification to the user
+  }
   return cache
 }
