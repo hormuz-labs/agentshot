@@ -7,7 +7,7 @@ String runProblem(String message) {
     return 'The AI service is getting too many requests right now. Wait a minute, then ask AgentShot again.';
   }
   if (RegExp(r'overloaded|529|503|unavailable|capacity').hasMatch(m)) {
-    return 'The AI service is overloaded right now. Ask AgentShot again in a moment.';
+    return 'The AI service is overloaded right now. Wait a moment and ask again, or pick another model in the model picker under the message box.';
   }
   if (RegExp(
     r'\b50[024]\b|bad gateway|internal server error|gateway time-?out',
