@@ -87,8 +87,8 @@ linux:
   category: AudioVideo
   icon: build/icons
   maintainer: Hormuz Labs <hello@hormuz-labs.dev>
-  synopsis: An agentic video editor
-  description: Drop in a video, say what you want, and AgentShot does the edit.
+  synopsis: The video studio you talk to
+  description: Bring footage, a link or just an idea, and AgentShot edits, films or animates the video.
   target:
     - target: deb
     - target: AppImage

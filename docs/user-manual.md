@@ -1,6 +1,6 @@
 # AgentShot user manual
 
-AgentShot is a video editor you direct in plain words. You say what should change, or point at the moment or the part of the picture, and AgentShot makes the edit on your computer. Every edit comes back as a proposal. You keep it or reject it, and every version stays in the project.
+AgentShot is a video studio you direct in plain words. Bring footage, a link to your web app, or just an idea, and it edits, films or animates the video on your computer. Then you say what should change, or point at the moment or the part of the picture. Every edit comes back as a proposal. You keep it or reject it, and every version stays in the project.
 
 This manual covers the desktop app (macOS, Windows and Linux) and the phone app that works as its remote.
 

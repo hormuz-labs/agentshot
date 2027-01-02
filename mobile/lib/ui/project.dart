@@ -825,7 +825,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                                 !state.busy)
                               EmptyMessage(
                                 Icons.chat_bubble_outline,
-                                'Give notes. Get cuts.',
+                                'Say what you want. Get the video.',
                                 'Ask for an edit.',
                                 // smaller when there's little room (a phone on its side, very large text)
                                 art: Mascot(

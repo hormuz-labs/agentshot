@@ -5,7 +5,7 @@ description: Edit the user's videos with AgentShot on their computer. Use when t
 
 # Editing video with AgentShot
 
-AgentShot is a video editor on the user's own computer. Its `agentshot` tools edit the project the user has open in
+AgentShot is a video studio on the user's own computer. Its `agentshot` tools edit the project the user has open in
 it, and the user watches the result there. A new cut arrives in AgentShot as a before/after they keep or send back.
 
 ## Setup

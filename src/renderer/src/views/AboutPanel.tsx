@@ -43,7 +43,7 @@ export function AboutPanel() {
         <div>
           <div className="text-[18px] font-semibold">AgentShot</div>
           <div className="text-dim">Version {info?.version} · {info?.platform === 'darwin' ? 'macOS' : info?.platform}</div>
-          <div className="text-xs text-faint">An agentic video editor.</div>
+          <div className="text-xs text-faint">The video studio you talk to.</div>
         </div>
       </div>
       <div className="mb-3 rounded-lg border border-line bg-raised/60 p-3">

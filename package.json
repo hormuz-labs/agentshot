@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "An agentic video editor. Drop in a video, say what you want, and it does it.",
+  "description": "The video studio you talk to. Bring footage, a link or just an idea, and it edits, films or animates the video.",
   "type": "module",
   "main": "out/main/index.js",
   "engines": {

@@ -106,7 +106,7 @@ fn answer_closed(msg: &Value, tools_file: &Path) -> Option<String> {
             "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or(PROTOCOL),
             "capabilities": { "tools": {}, "resources": {} },
             "serverInfo": { "name": "agentshot", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "AgentShot is a video editor on this computer. These tools edit the project the user has open in it; start with project_state.",
+            "instructions": "AgentShot is a video studio on this computer. These tools edit the project the user has open in it; start with project_state.",
         }))),
         "ping" => Some(result(id, json!({}))),
         "tools/list" => {

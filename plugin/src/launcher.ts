@@ -15,7 +15,7 @@ import { VERSION } from './version'
 const PROTOCOL = '2025-06-18'
 export const SWITCH_ON = 'Editing from other agents is switched off in AgentShot. Ask the user to open AgentShot\'s Settings → Keys and switch on "Edit from Claude Code or Codex".'
 export const NOT_OPEN = 'AgentShot isn\'t open. Ask the user to open it, then try again.'
-const INSTRUCTIONS = 'AgentShot is a video editor on this computer. These tools edit the project the user has open in it; start with project_state.'
+const INSTRUCTIONS = 'AgentShot is a video studio on this computer. These tools edit the project the user has open in it; start with project_state.'
 
 type Env = Record<string, string | undefined>
 /** AgentShot's state file (src/main/index.ts keeps it in the app's settings folder), or AGENTSHOT_STATE. */

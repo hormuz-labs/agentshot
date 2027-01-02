@@ -18,7 +18,7 @@ import { ICON_ICO, ICON_PNG, ICON_SIZE } from './icon.ts'
 const WORKER_MEDIA = 'agentshot-worker-media:/'
 
 const INSTRUCTIONS =
-  'AgentShot is a video editor. Its tools edit the user\'s AgentShot projects, which live in their AgentShot cloud space.\n' +
+  'AgentShot is a video studio. Its tools edit the user\'s AgentShot projects, which live in their AgentShot cloud space.\n' +
   '- projects lists them, newest first. Every other tool takes "project" (a name from that list); without it, the newest is used.\n' +
   '- When the user wants to see, play or review a film, or edit it by hand, call open_editor: it shows AgentShot\'s editor in the chat.\n' +
   '- Start with project_state. Know the footage before deciding: transcript, analyze_video, speakers, look.\n' +

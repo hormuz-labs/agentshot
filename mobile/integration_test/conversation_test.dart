@@ -37,7 +37,7 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await settle(tester);
     await openConversation(tester);
-    await waitFor(tester, find.text('Give notes. Get cuts.'));
+    await waitFor(tester, find.text('Say what you want. Get the video.'));
     expect(find.text(reply), findsNothing);
 
     // Switching back brings that conversation back.

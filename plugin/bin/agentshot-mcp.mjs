@@ -11,13 +11,13 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 // plugin/src/version.ts
-var VERSION = "0.3.0";
+var VERSION = "0.3.1";
 
 // plugin/src/launcher.ts
 var PROTOCOL = "2025-06-18";
 var SWITCH_ON = `Editing from other agents is switched off in AgentShot. Ask the user to open AgentShot's Settings \u2192 Keys and switch on "Edit from Claude Code or Codex".`;
 var NOT_OPEN = "AgentShot isn't open. Ask the user to open it, then try again.";
-var INSTRUCTIONS = "AgentShot is a video editor on this computer. These tools edit the project the user has open in it; start with project_state.";
+var INSTRUCTIONS = "AgentShot is a video studio on this computer. These tools edit the project the user has open in it; start with project_state.";
 function defaultStateFile(env, platform, home) {
   if (env.AGENTSHOT_STATE) return env.AGENTSHOT_STATE;
   if (platform === "darwin") return join(home, "Library", "Application Support", "AgentShot", "outside.json");

@@ -66,7 +66,7 @@ export const SERVER_NAME = 'agentshot'
 export const DEFAULT_PORT = 48620
 
 const INSTRUCTIONS =
-  `AgentShot is a video editor running on this computer. These tools edit the project the user has open in it; the user ` +
+  `AgentShot is a video studio running on this computer: it edits footage and makes motion graphics. These tools edit the project the user has open in it; the user ` +
   `watches the result there.\n` +
   `- Start with project_state: the versions, the current one, the edit's pieces, open notes and the files in media/.\n` +
   `- Know the footage before deciding: transcript (words with times), analyze_video (shots, shake, exposure, loudness, ` +
