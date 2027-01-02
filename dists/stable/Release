@@ -1,0 +1,27 @@
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Sat, 02 Jan 2027 10:05:02 +0000
+Label: AgentShot
+Origin: Hormuz Labs
+Suite: stable
+MD5Sum:
+ 3ade00fa1e2d9b21de547e364e993cb2              942 main/binary-amd64/Packages
+ 493845bf184d10f23ba6c431c57c5abb              634 main/binary-amd64/Packages.gz
+ ed1d6ed98ac3481d2e3cb419a57bf32c              942 main/binary-arm64/Packages
+ 22fe4c8eab59e0c40ed3d68a97e38520              635 main/binary-arm64/Packages.gz
+SHA1:
+ 5f0aabca2998c0b9a70e2ab3dd8c008b244c3235              942 main/binary-amd64/Packages
+ 89055c6c8fda7bca975c4cc0e14c56f0e7bd1188              634 main/binary-amd64/Packages.gz
+ 0617cb58c7925f85e13ca145e68ecb576eeba26e              942 main/binary-arm64/Packages
+ 71f355c9b24b6c4cce87cf2caa5b0c3d6c945ab9              635 main/binary-arm64/Packages.gz
+SHA256:
+ 70026b21ba81e37d338f0e327db99d585777c552ed96d811e905fbe4cf1d710a              942 main/binary-amd64/Packages
+ 102dda27b1fcd5c49d237601e4bed3fe66a1cc3a630aab8e9f727755723c3e24              634 main/binary-amd64/Packages.gz
+ befe8703de43f114a639baf56839c2b75177e2c89badbb8f5efee73f206f5814              942 main/binary-arm64/Packages
+ 18b8837d4cd930791de41d8840289c6fa7f22b0be1b2639448fb5025e546b1ce              635 main/binary-arm64/Packages.gz
+SHA512:
+ 28d683ae9f6ac7e0d924a710266fbf318a2c104d3e76963a9c90979af0be20be3417e325a1a4660e28d33e72eb64e5582b65185f52aae8750a49dd80d4bc5498              942 main/binary-amd64/Packages
+ 0cef35ebffd65e2234c6157a6ecfe3776e0beacec2318e6864285a8492edad5c3c4e421eccb0998843a4b56d55ccfe2cda2d0d77ac18450730825bbf475efeed              634 main/binary-amd64/Packages.gz
+ e2072613f3cbceb45c009210dfa9432ede2347c8d9d99e6ab4838e5cf543f8f265f22ebf5cdd99ff60bee7a87c289a282fa357e052b537225d8ed929f493cf01              942 main/binary-arm64/Packages
+ 918ebd94244242e6a2d3456f5341f673179e4b754c790dd991913c735c5abe14e63e41b23b4f671d50bbf0e56752534c1fec36703e948add69ab853e69475ba3              635 main/binary-arm64/Packages.gz

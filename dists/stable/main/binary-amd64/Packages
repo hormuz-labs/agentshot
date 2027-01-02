@@ -1,0 +1,21 @@
+Package: manul
+Architecture: amd64
+Version: 0.4.75
+Priority: optional
+Section: video
+Maintainer: Hormuz Labs <hello@hormuz-labs.dev>
+Installed-Size: 1953400
+Depends: libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libasound2t64 | libasound2
+Recommends: libappindicator3-1
+Filename: pool/v0.4.75/manul_0.4.75_amd64.deb
+Size: 705073160
+MD5sum: 5cfa670106e99691bb64bf5350798937
+SHA1: f3220e5416cc43dd6511b1029b42249db27d0e76
+SHA256: 6f9f7a04c08c99731abfadbbee8b346372d92707001fa812b372dc4db7d60a97
+SHA512: 05ead44106ca888df87ba5311f81e76dc3674241cc735847f2a7866f21e61e90243a6e896e688e95557c14e65416140b9f8134e9d5c28730ed414ee69ff30d73
+Homepage: https://github.com/hormuz-labs/agentshot
+Description: The video studio you talk to
+  Bring footage, a link or just an idea, and AgentShot edits, films or animates the video.
+License: GPL-3.0-or-later
+Vendor: Hormuz Labs <hello@hormuz-labs.dev>
+
